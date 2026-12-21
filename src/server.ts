@@ -179,8 +179,8 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction): void => {
       await db.query('SELECT 1')
       await require('./db/schema').initSchema()
       await require('./db/schema').migrate()
-      await require('./db/seed').seedInitialData()
       await require('./middleware/rbac').ensurePermissionsSeeded()
+      await require('./db/seed').seedInitialData()
       ready = true
       console.log('[db] ready')
     } catch (e: any) {
