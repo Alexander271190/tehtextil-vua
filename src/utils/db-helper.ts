@@ -1,9 +1,7 @@
 import * as db from '../db'
-import type { PoolConnection } from 'mysql2/promise'
+import type { PoolConnection, ResultSetHeader } from 'mysql2/promise'
 
-export async function withTransaction<T>(
-  fn: (conn: PoolConnection) => Promise<T>
-): Promise<T> {
+export async function withTransaction<T>(fn: (conn: PoolConnection) => Promise<T>): Promise<T> {
   const conn = await db.getConnection()
   try {
     await conn.beginTransaction()
@@ -16,4 +14,16 @@ export async function withTransaction<T>(
   } finally {
     conn.release()
   }
+}
+
+/** SELECT внутри транзакции. */
+export async function tQueryRows<T = any>(conn: PoolConnection, sql: string, params?: unknown[]): Promise<T[]> {
+  const [rows] = await conn.query(sql, params || [])
+  return rows as T[]
+}
+
+/** INSERT/UPDATE/DELETE внутри транзакции. */
+export async function tExec(conn: PoolConnection, sql: string, params?: unknown[]): Promise<ResultSetHeader> {
+  const [result] = await conn.query<ResultSetHeader>(sql, params || [])
+  return result
 }
