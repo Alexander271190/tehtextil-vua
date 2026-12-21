@@ -12,6 +12,7 @@ if (process.env.NODE_ENV === 'production') {
   const bad = !process.env.JWT_SECRET
     || process.env.JWT_SECRET === 'dev-secret-change-me'
     || process.env.JWT_SECRET === 'tt_jwt_secret_2026_change_me'
+    || process.env.JWT_SECRET === 'replace_with_openssl_rand_hex_32'
   if (bad) {
     console.error('[FATAL] JWT_SECRET не задан или используется дефолт. Остановка.')
     process.exit(1)
