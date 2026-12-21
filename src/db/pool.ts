@@ -10,6 +10,7 @@ export const pool: Pool = mysql.createPool({
   connectionLimit: 10,
   charset: 'utf8mb4',
   timezone: 'Z',
+  allowPublicKeyRetrieval: true,
 })
 
 /**
