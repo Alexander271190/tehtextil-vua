@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.md
+.vscode
+.idea
+frontend/uploads
+mysqldata
+docker-compose*.yml
+Dockerfile
