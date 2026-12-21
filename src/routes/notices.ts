@@ -61,7 +61,7 @@ function validate(body: Record<string, any>): Record<string, any> {
     o.border_color = body.border_color || null
   }
   if ('font_weight' in body) {
-    if (!WEIGHTS.includes(String(body.font_weight))) {
+    if (!(WEIGHTS as readonly string[]).includes(String(body.font_weight))) {
       throw Object.assign(new Error('Неверный шрифт'), { status: 400 })
     }
     o.font_weight = String(body.font_weight)
