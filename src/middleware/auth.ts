@@ -1,0 +1,71 @@
+import jwt from 'jsonwebtoken'
+import type { Request, Response, NextFunction } from 'express'
+import * as db from '../db'
+import { getPermissionsForUser } from './rbac'
+import type { User, JwtPayload } from '../types'
+
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me'
+const JWT_TTL = process.env.JWT_TTL || '12h'
+
+// 🐛 Исправление: в production не допускаем дефолтный секрет
+if (process.env.NODE_ENV === 'production') {
+  const bad = !process.env.JWT_SECRET
+    || process.env.JWT_SECRET === 'dev-secret-change-me'
+    || process.env.JWT_SECRET === 'tt_jwt_secret_2026_change_me'
+  if (bad) {
+    console.error('[FATAL] JWT_SECRET не задан или используется дефолт. Остановка.')
+    process.exit(1)
+  }
+}
+
+export function signToken(u: User): string {
+  const payload: JwtPayload = {
+    id: u.id,
+    login: u.login,
+    role: u.role,
+    name: u.name,
+    tv: u.token_version || 0,
+  }
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_TTL as any })
+}
+
+export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const h = req.headers.authorization || ''
+    const t = h.startsWith('Bearer ') ? h.slice(7) : null
+    if (!t) return void res.status(401).json({ error: 'Требуется авторизация' })
+    const p = jwt.verify(t, JWT_SECRET) as JwtPayload
+    const rows = await db.queryRows<User>(
+      'SELECT id,login,name,role,active,role_id,token_version FROM users WHERE id=?',
+      [p.id]
+    )
+    if (!rows.length || !rows[0].active) return void res.status(401).json({ error: 'Пользователь неактивен' })
+    if ((rows[0].token_version || 0) !== (p.tv || 0)) {
+      return void res.status(401).json({ error: 'Сессия устарела' })
+    }
+    req.user = rows[0]
+    req.permissions = await getPermissionsForUser(rows[0])
+    next()
+  } catch {
+    res.status(401).json({ error: 'Неверный или просроченный токен' })
+  }
+}
+
+export function requireRole(roles: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) return void res.status(401).json({ error: 'Требуется авторизация' })
+    if (!roles.includes(req.user.role)) return void res.status(403).json({ error: 'Недостаточно прав' })
+    next()
+  }
+}
+
+export function requirePermission(key: string) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) return void res.status(401).json({ error: 'Требуется авторизация' })
+    if (req.user.role === 'superadmin') return next()
+    if (!req.permissions || !req.permissions.has(key)) {
+      return void res.status(403).json({ error: 'Действие отключено' })
+    }
+    next()
+  }
+}
