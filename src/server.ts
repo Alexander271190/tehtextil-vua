@@ -65,6 +65,13 @@ import backupRoutes from './routes/backup'
 import noticesRoutes from './routes/notices'
 import seoRoutes from './routes/seo'
 
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+  res.setHeader('Pragma', 'no-cache')
+  res.setHeader('Expires', '0')
+  next()
+})
+
 app.use('/api/auth', authRoutes)
 app.use('/api/bootstrap', bootstrapRoutes)
 app.use('/api/products', productsRoutes)
