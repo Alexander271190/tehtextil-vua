@@ -5,7 +5,7 @@ WORKDIR /app
 # lock-файл нужен для npm ci. Если lock ещё не сгенерирован —
 # сделай `npm install` локально один раз, он появится.
 COPY package*.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm install --no-audit --no-fund
 
 # tsconfig + исходники
 COPY tsconfig.json ./
@@ -24,7 +24,7 @@ USER node
 
 # prod-зависимости
 COPY --chown=node:node package*.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # артефакты сборки
 COPY --from=builder --chown=node:node /app/dist ./dist
