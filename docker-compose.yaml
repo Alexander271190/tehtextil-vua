@@ -35,7 +35,10 @@ services:
       DB_NAME: ${DB_NAME:-tehtextil}
       DB_USER: ${DB_USER:-tehtextil}
       DB_PASSWORD: ${DB_PASSWORD:-tt_pass_2026}
-      JWT_SECRET: ${JWT_SECRET:-tt_jwt_secret_2026_change_me}
+      # 🔴 Без явного JWT_SECRET в .env контейнер упадёт при NODE_ENV=production
+      # Это защита от запуска с предсказуемым секретом. Задай в .env:
+      #   openssl rand -hex 32
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_TTL: 12h
       AUDIT_LOG_RETENTION_DAYS: 90
     expose:
