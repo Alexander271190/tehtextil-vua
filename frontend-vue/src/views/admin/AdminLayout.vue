@@ -1,12 +1,115 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
+import { ADMIN_SECTIONS, type AdminSection } from '@/utils/constants'
+import { toast } from '@/composables/useToast'
+import AdminLogin from './AdminLogin.vue'
+import ProductsSection from './ProductsSection.vue'
+import CategoriesSection from './CategoriesSection.vue'
+import SliderSection from './SliderSection.vue'
+import NoticesSection from './NoticesSection.vue'
+import ContentSection from './ContentSection.vue'
+import OrdersSection from './OrdersSection.vue'
+import PagesSection from './PagesSection.vue'
+import MediaSection from './MediaSection.vue'
+import CardsSection from './CardsSection.vue'
+import AppearanceSection from './AppearanceSection.vue'
+import GeneralSection from './GeneralSection.vue'
+import TechSection from './TechSection.vue'
+import RolesSection from './RolesSection.vue'
+import UsersSection from './UsersSection.vue'
+import BackupSection from './BackupSection.vue'
+import LogsSection from './LogsSection.vue'
+
 const auth = useAuthStore()
+const settings = useSettingsStore()
+
+const activeId = ref<string>('products')
+
+/** Разделы, доступные текущему пользователю (по правам) */
+const allowedSections = computed<AdminSection[]>(() => {
+  return ADMIN_SECTIONS.filter(s => !s.perm || auth.can(s.perm))
+})
+
+/** Компонент для текущей секции */
+const sectionComponents: Record<string, any> = {
+  products: ProductsSection,
+  categories: CategoriesSection,
+  slider: SliderSection,
+  notices: NoticesSection,
+  content: ContentSection,
+  orders: OrdersSection,
+  pages: PagesSection,
+  media: MediaSection,
+  cards: CardsSection,
+  appearance: AppearanceSection,
+  general: GeneralSection,
+  tech: TechSection,
+  roles: RolesSection,
+  users: UsersSection,
+  backup: BackupSection,
+  logs: LogsSection,
+}
+
+const activeComponent = computed(() => sectionComponents[activeId.value] || null)
+
+// Если после входа у пользователя нет права на активную секцию → переключить на первую доступную
+watch(allowedSections, (list) => {
+  if (list.length && !list.some(s => s.id === activeId.value)) {
+    activeId.value = list[0].id
+  }
+}, { immediate: true })
+
+function logout(): void {
+  auth.logout()
+  toast.info('Выход выполнен')
+}
 </script>
 
 <template>
-  <section class="container" style="padding: 24px 0;">
-    <h1>Админка (заглушка)</h1>
-    <p>Пользователь: {{ auth.user?.name || '—' }}</p>
-    <p><a href="/">← На сайт</a></p>
-  </section>
+  <!-- Не авторизован → форма логина -->
+  <AdminLogin v-if="!auth.isAuthenticated" />
+
+  <!-- Авторизован → админка -->
+  <div v-else class="admin-overlay open">
+    <div class="admin-shell">
+      <header class="admin-topbar">
+        <div class="admin-brand">
+          <div class="admin-logo" style="background:#fff;border:1px solid var(--border);">
+            <img src="/images/logo-icon.png" alt="" style="width:26px;height:26px;object-fit:contain;display:block;" />
+          </div>
+          <div>
+            <strong>Панель управления</strong>
+            <div style="font-size:12px;opacity:.8;">{{ settings.general.brandName }}</div>
+          </div>
+        </div>
+        <div class="admin-user">
+          <span class="role-badge">
+            {{ auth.user?.role === 'superadmin' ? 'Суперадмин' : 'Администратор' }}
+          </span>
+          <span>{{ auth.user?.name }} ({{ auth.user?.login }})</span>
+          <RouterLink to="/" class="btn-admin-ghost" style="text-decoration:none;">На сайт</RouterLink>
+          <button class="btn-admin-ghost" @click="logout">Выйти</button>
+        </div>
+      </header>
+
+      <div class="admin-main">
+        <nav class="admin-nav">
+          <button
+            v-for="s in allowedSections"
+            :key="s.id"
+            :class="{ active: s.id === activeId }"
+            @click="activeId = s.id"
+          >
+            <span>{{ s.icon }}</span> {{ s.label }}
+          </button>
+        </nav>
+
+        <section class="admin-content">
+          <component v-if="activeComponent" :is="activeComponent" />
+        </section>
+      </div>
+    </div>
+  </div>
 </template>
