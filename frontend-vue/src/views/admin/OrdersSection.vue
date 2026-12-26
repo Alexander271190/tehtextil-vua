@@ -73,6 +73,9 @@ async function exportCsv(): Promise<void> {
 function statusClass(s: string): string {
   return 'order-status os-' + s
 }
+function printPage(): void {
+  window.print()
+}
 </script>
 
 <template>
@@ -168,7 +171,7 @@ function statusClass(s: string): string {
 
         <div class="modal-actions">
           <button v-if="auth.isSuperadmin" class="btn-admin-danger" @click="remove(detail!)">Удалить</button>
-          <button class="btn-admin-outline" @click="window.print()">Печать</button>
+          <button class="btn-admin-outline" @click="printPage">Печать</button>
           <button class="btn-admin-primary" @click="detail = null">Закрыть</button>
         </div>
       </div>
