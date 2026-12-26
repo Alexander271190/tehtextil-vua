@@ -37,7 +37,7 @@ async function importFile(e: Event): Promise<void> {
   if (!f) return
   const text = await f.text()
   let data: any
-  try { data = JSON.parse(text) } catch { return toast.error('Ошибка JSON') }
+  try { data = JSON.parse(text) } catch { toast.error('Ошибка JSON'); return }
   if (!confirm('Импортировать настройки из файла?')) return
   importing.value = true
   try {
