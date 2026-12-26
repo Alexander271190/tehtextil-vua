@@ -1,0 +1,105 @@
+// ============================================
+// HTTP-клиент для работы с /api/*
+// Перенос из frontend/js/03-api.js + типизация
+// ============================================
+
+const BASE = '/api'
+const TOKEN_KEY = 'tt_token'
+
+let token: string = localStorage.getItem(TOKEN_KEY) || ''
+
+// Колбэки для реакции на события:
+//   onUnauthorized — вызывается при 401 на защищённом эндпоинте
+let onUnauthorized: (() => void) | null = null
+
+export function setOnUnauthorized(cb: () => void): void {
+  onUnauthorized = cb
+}
+
+export function getToken(): string {
+  return token
+}
+
+export function setToken(t: string): void {
+  token = t
+  if (t) localStorage.setItem(TOKEN_KEY, t)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+export interface ApiError extends Error {
+  status?: number
+  code?: string
+}
+
+/**
+ * Базовый запрос к API.
+ * - Автоматически добавляет Bearer-токен (если есть)
+ * - Парсит JSON, обрабатывает ошибки
+ * - На 401 для защищённых эндпоинтов (кроме /auth/login) вызывает onUnauthorized
+ */
+export async function request<T = any>(
+  path: string,
+  method: string = 'GET',
+  body?: unknown,
+  isForm: boolean = false
+): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = 'Bearer ' + token
+
+  const init: RequestInit = { method, headers }
+  if (body) {
+    if (isForm) {
+      init.body = body as FormData
+    } else {
+      headers['Content-Type'] = 'application/json'
+      init.body = JSON.stringify(body)
+    }
+  }
+
+  let res: Response
+  try {
+    res = await fetch(BASE + path, init)
+  } catch (networkErr) {
+    const e = new Error('Нет соединения с сервером') as ApiError
+    e.code = 'NETWORK_ERROR'
+    throw e
+  }
+
+  // Пытаемся распарсить JSON (иногда сервер отдаёт пустое тело)
+  let data: any = null
+  const ct = res.headers.get('content-type') || ''
+  if (ct.includes('application/json')) {
+    try { data = await res.json() } catch { data = null }
+  } else {
+    try { data = await res.text() } catch { data = null }
+  }
+
+  if (!res.ok) {
+    // 401 на защищённом эндпоинте → сбросить токен и уведомить
+    if (res.status === 401 && !path.startsWith('/auth/login')) {
+      setToken('')
+      if (onUnauthorized) onUnauthorized()
+    }
+    const err = new Error(
+      (data && typeof data === 'object' && data.error) ||
+      (typeof data === 'string' && data) ||
+      `HTTP ${res.status}`
+    ) as ApiError
+    err.status = res.status
+    throw err
+  }
+
+  return data as T
+}
+
+/**
+ * Удобные обёртки для частых методов.
+ */
+export const http = {
+  get: <T = any>(path: string) => request<T>(path, 'GET'),
+  post: <T = any>(path: string, body?: unknown) => request<T>(path, 'POST', body),
+  put: <T = any>(path: string, body?: unknown) => request<T>(path, 'PUT', body),
+  patch: <T = any>(path: string, body?: unknown) => request<T>(path, 'PATCH', body),
+  delete: <T = any>(path: string) => request<T>(path, 'DELETE'),
+  upload: <T = any>(path: string, form: FormData) => request<T>(path, 'POST', form, true),
+}
