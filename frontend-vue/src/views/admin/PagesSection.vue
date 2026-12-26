@@ -3,7 +3,8 @@ import { onMounted, ref } from 'vue'
 import { pagesApi } from '@/api/pages'
 import { toast } from '@/composables/useToast'
 import type { Page } from '@/types/models'
-
+import QuillEditor from '@/components/QuillEditor.vue'
+  
 const items = ref<Page[]>([])
 const modalOpen = ref(false)
 const editing = ref<Page | null>(null)
@@ -130,9 +131,10 @@ async function remove(p: Page): Promise<void> {
             <label class="form-field">Порядок
               <input v-model.number="form.sort_order" type="number" />
             </label>
-            <label class="form-field full">Содержимое (HTML)
-              <textarea v-model="form.content" style="min-height:200px;font-family:monospace;"></textarea>
-            </label>
+           <div class="form-field full">
+             Содержимое
+           <QuillEditor v-model="form.content" placeholder="Введите содержимое страницы…" />
+           </div>
             <label class="form-field full">SEO Title
               <input v-model="form.seo_title" type="text" />
             </label>
