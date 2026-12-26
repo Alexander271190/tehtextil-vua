@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import 'express-async-errors'
 import express, { type Request, type Response, type NextFunction } from 'express'
 import path from 'path'
 import fs from 'fs'
