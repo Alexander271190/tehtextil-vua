@@ -80,6 +80,7 @@ function reloadPage(): void {
     <NoticeBar slot="footer-top" />
     <SiteFooter />
 
+    <ProductModal />
     <ToastHost />
     <MaintenanceOverlay v-if="settings.isMaintenance && !auth.isAuthenticated" />
   </template>
