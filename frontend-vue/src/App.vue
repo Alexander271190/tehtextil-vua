@@ -54,6 +54,10 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+function reloadPage(): void {
+  window.location.reload()
+}
 </script>
 
 <template>
@@ -65,7 +69,7 @@ onMounted(async () => {
   <div v-else-if="error" class="app-error">
     <h2>Не удалось загрузить сайт</h2>
     <p>{{ error }}</p>
-    <button @click="location.reload()">Повторить</button>
+      <button @click="reloadPage">Повторить</button>
   </div>
 
   <template v-else>
