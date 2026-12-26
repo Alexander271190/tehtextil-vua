@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { usersApi } from '@/api/users'
+import { rolesApi } from '@/api/roles'
+import { toast } from '@/composables/useToast'
+import type { Role, User } from '@/types/models'
+
+const items = ref<User[]>([])
+const roles = ref<Role[]>([])
+const modalOpen = ref(false)
+const editing = ref<User | null>(null)
+const form = ref<Record<string, any>>({})
+const saving = ref(false)
+const formError = ref('')
+
+async function refresh(): Promise<void> {
+  try {
+    const [u, r] = await Promise.all([usersApi.list(), rolesApi.list()])
+    items.value = u
+    roles.value = r
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+onMounted(refresh)
+
+function openCreate(): void {
+  editing.value = null
+  formError.value = ''
+  form.value = {
+    login: '', name: '', password: '',
+    role: 'admin', active: true,
+  }
+  modalOpen.value = true
+}
+
+function openEdit(u: User): void {
+  editing.value = u
+  formError.value = ''
+  form.value = {
+    login: u.login, name: u.name, password: '',
+    role: u.role, active: !!u.active,
+  }
+  modalOpen.value = true
+}
+
+async function save(): Promise<void> {
+  formError.value = ''
+  if (!form.value.name?.trim()) { formError.value = 'Имя обязательно'; return }
+  if (!editing.value && (!form.value.login?.trim() || !form.value.password)) {
+    formError.value = 'Логин и пароль обязательны'; return
+  }
+  saving.value = true
+  try {
+    const data: any = {
+      name: form.value.name.trim(),
+      role: form.value.role,
+      active: !!form.value.active,
+    }
+    if (form.value.password) data.password = form.value.password
+    if (editing.value) {
+      await usersApi.update(editing.value.id, data)
+    } else {
+      data.login = form.value.login.trim().toLowerCase()
+      await usersApi.create(data)
+    }
+    modalOpen.value = false
+    await refresh()
+    toast.success('Сохранено')
+  } catch (e: any) { formError.value = e?.message || 'Ошибка' }
+  finally { saving.value = false }
+}
+
+async function remove(u: User): Promise<void> {
+  if (!confirm(`Удалить пользователя «${u.login}»?`)) return
+  try {
+    await usersApi.delete(u.id)
+    await refresh()
+    toast.success('Удалено')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+
+async function forceLogout(u: User): Promise<void> {
+  if (!confirm(`Принудительно разлогинить «${u.login}»?`)) return
+  try {
+    await usersApi.forceLogout(u.id)
+    toast.success('Все сессии сброшены')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+</script>
+
+<template>
+  <div>
+    <div class="admin-toolbar">
+      <div>
+        <h2>Пользователи</h2>
+        <div class="sec-desc">Создание администраторов и суперадминов.</div>
+      </div>
+      <button class="btn-admin-primary" @click="openCreate">+ Добавить</button>
+    </div>
+
+    <div class="admin-card" style="padding:0;overflow-x:auto;">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Логин</th><th>Имя</th><th>Роль</th><th>Статус</th><th>Действия</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="u in items" :key="u.id">
+            <td><strong>{{ u.login }}</strong></td>
+            <td>{{ u.name }}</td>
+            <td>
+              <span v-if="u.role === 'superadmin'" class="tag-badge tag-green">Суперадмин</span>
+              <span v-else class="tag-badge tag-amber">Администратор</span>
+            </td>
+            <td>
+              <span v-if="u.active" class="tag-badge tag-green">Активен</span>
+              <span v-else class="tag-badge tag-gray">Отключён</span>
+            </td>
+            <td style="white-space:nowrap;">
+              <button class="btn-admin-outline" @click="openEdit(u)">Изменить</button>
+              <button class="btn-admin-outline" @click="forceLogout(u)">Разлогинить</button>
+              <button class="btn-admin-danger" @click="remove(u)">Удалить</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="modalOpen" class="admin-modal-overlay open" @click.self="modalOpen = false">
+      <div class="admin-modal">
+        <button
+          @click="modalOpen = false"
+          style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:#fff;font-size:18px;color:var(--text-muted);cursor:pointer;"
+        >×</button>
+        <h3>{{ editing ? 'Редактирование' : 'Новый пользователь' }}</h3>
+
+        <form @submit.prevent="save">
+          <div class="form-grid">
+            <label class="form-field">Логин *
+              <input v-model="form.login" type="text" :disabled="!!editing" required />
+            </label>
+            <label class="form-field">Имя *
+              <input v-model="form.name" type="text" required />
+            </label>
+            <label class="form-field">
+              Пароль {{ editing ? '(пусто — без изменений)' : '*' }}
+              <input v-model="form.password" type="text" :placeholder="editing ? 'Без изменений' : 'Пароль'" />
+            </label>
+            <label class="form-field">Роль
+              <select v-model="form.role">
+                <option v-for="r in roles" :key="r.slug" :value="r.slug">{{ r.name }}</option>
+              </select>
+            </label>
+            <label class="form-field full" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+              <input type="checkbox" v-model="form.active" style="accent-color:var(--green-700);width:16px;height:16px;" />
+              Активен
+            </label>
+          </div>
+
+          <div v-if="formError" class="form-error">{{ formError }}</div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-admin-outline" @click="modalOpen = false">Отмена</button>
+            <button type="submit" class="btn-admin-primary" :disabled="saving">
+              {{ saving ? 'Сохранение…' : 'Сохранить' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
