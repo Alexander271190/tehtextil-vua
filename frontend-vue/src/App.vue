@@ -13,6 +13,7 @@ import SiteHeader from '@/components/layout/SiteHeader.vue'
 import SiteSubnav from '@/components/layout/SiteSubnav.vue'
 import SiteFooter from '@/components/layout/SiteFooter.vue'
 import NoticeBar from '@/components/NoticeBar.vue'
+import ProductModal from '@/components/product/ProductModal.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import MaintenanceOverlay from '@/components/MaintenanceOverlay.vue'
 
