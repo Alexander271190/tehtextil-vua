@@ -8,7 +8,7 @@ import { useSlidesStore } from '@/stores/content'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
 import { SLIDE_ART_LABELS, SLIDE_ARTS } from '@/utils/constants'
-import type { Slide } from '@/types/models'
+import type { Slide, SliderSettings } from '@/types/models'
 
 const settings = useSettingsStore()
 const slidesStore = useSlidesStore()
@@ -22,7 +22,7 @@ const saving = ref(false)
 const formError = ref('')
 
 // Глобальные настройки слайдера (только суперадмин)
-const cfg = ref({
+const cfg = ref<SliderSettings>({
   autoplay: settings.slider.autoplay !== false,
   interval: settings.slider.interval || 4500,
   height: settings.slider.height || 320,
@@ -30,7 +30,7 @@ const cfg = ref({
   showArrows: settings.slider.showArrows !== false,
   showDots: settings.slider.showDots !== false,
 })
-
+  
 const canEdit = computed(() => auth.can('slider.edit'))
 const isSuper = computed(() => auth.isSuperadmin)
 
