@@ -58,32 +58,17 @@ const router = createRouter({
   },
 })
 
-// ============================================
-// Navigation guard: защита /admin
-// ============================================
-// Проверяем через auth store, но не импортируем его на верхнем уровне,
-// чтобы избежать циклических зависимостей (router → store → router).
-// Импорт внутри guard безопасен.
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return true
 
-  // Динамический импорт
+  // Если токен в localStorage и пользователь ещё не инициализирован — попробовать
   const { useAuthStore } = await import('@/stores/auth')
   const auth = useAuthStore()
-
-  // Если пользователь ещё не инициализирован — попробовать init
   if (!auth.isAuthenticated) {
-    try {
-      await auth.init()
-    } catch { /* останется неавторизованным */ }
+    try { await auth.init() } catch { /* не авторизован — покажем форму */ }
   }
 
-  if (!auth.isAuthenticated) {
-    // Не авторизован → на главную. AdminLayout сам покажет форму логина,
-    // если когда-то туда попадёт авторизованный пользователь.
-    return { path: '/', query: { login: '1' } }
-  }
-
+  // ВСЕГДА пускаем на /admin. AdminLayout покажет AdminLogin если !isAuthenticated
   return true
 })
 
