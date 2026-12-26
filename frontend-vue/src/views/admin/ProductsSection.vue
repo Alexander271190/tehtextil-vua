@@ -8,6 +8,7 @@ import { toast } from '@/composables/useToast'
 import { ART_SVG } from '@/utils/constants'
 import { formatPrice, hasPrice } from '@/utils/format'
 import type { Product } from '@/types/models'
+import QuillEditor from '@/components/QuillEditor.vue'
 
 const catalog = useCatalogStore()
 const settings = useSettingsStore()
@@ -359,10 +360,10 @@ function productArt(p: Product): string {
               Характеристики (через запятую)
               <input v-model="form.specs" type="text" />
             </label>
-            <label class="form-field full">
-              Описание (HTML)
-              <textarea v-model="form.description" style="min-height:120px;font-family:monospace;"></textarea>
-            </label>
+            <div class="form-field full">
+              Описание
+            <QuillEditor v-model="form.description" placeholder="Описание товара…" />
+            </div>
             <label class="form-field">
               Slug (URL)
               <input v-model="form.slug" type="text" placeholder="пусто — сгенерируется" />
