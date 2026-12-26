@@ -60,7 +60,7 @@ export const useCartStore = defineStore('cart', () => {
   const detailedItems = computed<DetailedCartItem[]>(() => {
     return items.value.map(it => {
       const p = catalog.products.find(x => x.id === it.id)
-      const hasP = p ? (p.price !== null && p.price !== undefined && p.price !== '' && !isNaN(Number(p.price))) : false
+      const hasP = p ? (p.price !== null && p.price !== undefined && !isNaN(Number(p.price))) : false
       const price = hasP ? Number(p!.price) : null
       const lineTotal = hasP ? price! * it.qty : null
       return {
