@@ -205,14 +205,23 @@ r.post('/:id/duplicate', authenticate, requirePermission('products.duplicate'), 
   const src = rows[0]
   const newId = 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const slug = await uniqueSlug('products', (src.slug || src.title) + '-copy')
-  await db.queryExec(
-    `INSERT INTO products (id,title,category_id,price,unit,roll,density,width,badge,specs,description,
-       image,image_alt,art,in_stock,recommended,sort_order,slug,sku,status,seo_title,seo_description,gallery)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [newId, src.title + ' (копия)', src.category_id, src.price, src.unit, src.roll, src.density,
-     src.width, src.badge, src.specs, src.description, src.image, src.image_alt, src.art,
-     src.in_stock, 0, src.sort_order, slug, src.sku, 'draft', src.seo_title, src.seo_description, src.gallery]
-  )
+ 
+  // 🐛 FIX: JSON-колонки из БД приходят массивами.
+// mysql2 query() раскрывает массивы в comma-список → count mismatch → краш.
+const jsonStr = (v: unknown): string | null => {
+  if (v == null) return null
+  if (typeof v === 'string') return v
+  return JSON.stringify(v)
+}
+
+await db.queryExec(
+  `INSERT INTO products (id,title,category_id,price,unit,roll,density,width,badge,specs,description,
+     image,image_alt,art,in_stock,recommended,sort_order,slug,sku,status,seo_title,seo_description,gallery)
+   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  [newId, src.title + ' (копия)', src.category_id, src.price, src.unit, src.roll, src.density,
+   src.width, src.badge, jsonStr(src.specs), src.description, src.image, src.image_alt, src.art,
+   src.in_stock, 0, src.sort_order, slug, src.sku, 'draft', src.seo_title, src.seo_description, jsonStr(src.gallery)]
+)
   await logAction(req.user, 'Дублирование товара', src.title, req.ip)
   res.json({ id: newId, slug })
 })
