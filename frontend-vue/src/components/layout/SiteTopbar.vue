@@ -2,11 +2,9 @@
 import { computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
-import { telHref } from '@/utils/format'
 
 const settings = useSettingsStore()
 const auth = useAuthStore()
-
 const g = computed(() => settings.general)
 </script>
 
