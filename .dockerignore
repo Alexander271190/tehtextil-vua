@@ -12,3 +12,5 @@ frontend/uploads
 mysqldata
 docker-compose*.yml
 Dockerfile
+frontend-vue/node_modules
+frontend-vue/dist
