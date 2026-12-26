@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView } from 'vue-router'
 import { fetchPublicBootstrap } from '@/api/bootstrap'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -8,6 +8,11 @@ import { useCatalogStore } from '@/stores/catalog'
 import { useNoticesStore, useSlidesStore, usePagesStore } from '@/stores/content'
 import { useCartStore } from '@/stores/cart'
 import { toast } from '@/composables/useToast'
+import SiteTopbar from '@/components/layout/SiteTopbar.vue'
+import SiteHeader from '@/components/layout/SiteHeader.vue'
+import SiteSubnav from '@/components/layout/SiteSubnav.vue'
+import SiteFooter from '@/components/layout/SiteFooter.vue'
+import NoticeBar from '@/components/NoticeBar.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import MaintenanceOverlay from '@/components/MaintenanceOverlay.vue'
 
@@ -22,27 +27,16 @@ const slides = useSlidesStore()
 const pages = usePagesStore()
 const cart = useCartStore()
 
-const route = useRoute()
-
 onMounted(async () => {
   try {
-    // 1. Восстановить сессию (если токен в localStorage)
     await auth.init()
-
-    // 2. Загрузить публичный bootstrap
     const data = await fetchPublicBootstrap()
-
-    // 3. Разложить по сторам
     settings.load(data.settings)
     catalog.load(data.products, data.categories)
     notices.load(data.notices)
     slides.load(data.slides)
     pages.load(data.pages)
-
-    // 4. Удалить из корзины товары, которых больше нет в каталоге
     cart.pruneMissing()
-
-    // 5. Применить тему и настройки
     settings.applyTheme()
     settings.applyCardSettings()
     settings.applyTechSettings()
@@ -69,43 +63,29 @@ function reloadPage(): void {
   <div v-else-if="error" class="app-error">
     <h2>Не удалось загрузить сайт</h2>
     <p>{{ error }}</p>
-      <button @click="reloadPage">Повторить</button>
+    <button @click="reloadPage">Повторить</button>
   </div>
 
   <template v-else>
-    <!-- Layout-компоненты будут добавлены позже. Пока — простой заголовок и подвал -->
-    <header class="app-stub-header">
-      <div class="container">
-        <strong>{{ settings.general.brandName || 'ТехТекстиль' }}</strong>
-        —
-        <a href="/">Главная</a>
-        &nbsp;|&nbsp;
-        <a href="/katalog">Каталог</a>
-      </div>
-    </header>
+    <SiteTopbar />
+    <NoticeBar slot="topbar-bottom" />
+    <SiteHeader />
+    <SiteSubnav />
+    <NoticeBar slot="header-bottom" />
 
     <main>
       <RouterView />
     </main>
 
-    <footer class="app-stub-footer">
-      <div class="container">
-        <small>
-          © {{ settings.general.footerBottomLeft || 'ТехТекстиль' }}
-        </small>
-      </div>
-    </footer>
+    <NoticeBar slot="footer-top" />
+    <SiteFooter />
 
-    <!-- Toast-уведомления -->
     <ToastHost />
-
-    <!-- Заглушка при maintenance mode (только для незалогиненных) -->
     <MaintenanceOverlay v-if="settings.isMaintenance && !auth.isAuthenticated" />
   </template>
 </template>
 
 <style>
-/* Временные стили для stub-шапки/подвала. Заменится на SiteHeader/SiteFooter позже. */
 .app-loading,
 .app-error {
   min-height: 100vh;
@@ -132,23 +112,5 @@ function reloadPage(): void {
   background: #388e3c; color: #fff; border: none;
   padding: 10px 18px; border-radius: 8px;
   font-weight: 600; cursor: pointer;
-}
-
-.app-stub-header {
-  background: #fff;
-  border-bottom: 1px solid #dfe6e2;
-  padding: 14px 0;
-  font-size: 14px;
-}
-.app-stub-header a { color: #388e3c; text-decoration: none; margin-right: 8px; }
-.app-stub-header a:hover { text-decoration: underline; }
-
-.app-stub-footer {
-  background: #f0f3f1;
-  border-top: 1px solid #dfe6e2;
-  padding: 24px 0;
-  font-size: 13px;
-  color: #5a6760;
-  margin-top: 40px;
 }
 </style>
