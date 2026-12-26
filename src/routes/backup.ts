@@ -47,13 +47,22 @@ r.post('/import', async (req: Request, res: Response, next: NextFunction): Promi
           }
           const cols = Object.keys(row).filter(c => SAFE_COL.test(c))
           if (!cols.length) continue
+
+          // 🐛 FIX: JSON-колонки из бэкапа могут прийти массивами → mysql2 раскроет → count mismatch
+          const JSON_COLS = new Set(['specs', 'gallery'])
+          const vals = cols.map(c => {
+            const v = row[c]
+            if (JSON_COLS.has(c) && v != null && typeof v !== 'string') return JSON.stringify(v)
+            return v
+          })
+
           const placeholders = cols.map(() => '?').join(',')
           const updates = cols.map(c => `\`${c}\`=VALUES(\`${c}\`)`).join(',')
           await tExec(
             conn,
             `INSERT INTO \`${t}\` (${cols.map(c => `\`${c}\``).join(',')}) VALUES (${placeholders})
              ON DUPLICATE KEY UPDATE ${updates}`,
-            cols.map(c => row[c])
+            vals
           )
         }
         imported.push(t)
