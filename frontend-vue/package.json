@@ -1,4 +1,3 @@
-@'
 {
   "name": "tehtextil-frontend",
   "version": "1.0.0",
@@ -23,4 +22,3 @@
     "vue-tsc": "^2.1.4"
   }
 }
-'@ | Set-Content -LiteralPath "package.json" -Encoding UTF8
