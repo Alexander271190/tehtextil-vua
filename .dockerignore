@@ -8,7 +8,7 @@ dist
 *.md
 .vscode
 .idea
-frontend/uploads
+uploads
 mysqldata
 docker-compose*.yml
 Dockerfile
