@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { productsApi } from '@/api/products'
 import { uploadApi } from '@/api/upload'
 import { useCatalogStore } from '@/stores/catalog'
-import { useSettingsStore } from '@/stores/settings'
 import { toast } from '@/composables/useToast'
 import { ART_SVG } from '@/utils/constants'
 import { formatPrice, hasPrice } from '@/utils/format'
@@ -11,8 +10,6 @@ import type { Product } from '@/types/models'
 import QuillEditor from '@/components/QuillEditor.vue'
 
 const catalog = useCatalogStore()
-const settings = useSettingsStore()
-
 const products = ref<Product[]>([])
 const loading = ref(false)
 const query = ref('')
@@ -25,6 +22,20 @@ const saving = ref(false)
 
 // Поля формы
 const form = ref<Record<string, any>>({})
+
+// === Bulk ===
+const selectedIds = ref<string[]>([])
+const bulkCategory = ref<string>('')
+const bulkStatus = ref<string>('')
+const bulkInStock = ref<string>('')
+const bulkPriceValue = ref<string>('')
+const bulkPriceMode = ref<string>('pct+')
+const bulkApplying = ref(false)
+
+// === Импорт / экспорт ===
+const importFileInput = ref<HTMLInputElement | null>(null)
+const importing = ref(false)
+const exporting = ref(false)  
 
 async function refresh(): Promise<void> {
   loading.value = true
@@ -189,6 +200,15 @@ async function toggleRecommended(p: Product): Promise<void> {
   }
 }
 
+async function toggleStatus(p: Product): Promise<void> {
+  const next = p.status === 'published' ? 'draft' : 'published'
+  try {
+    await productsApi.update(p.id, { status: next } as any)
+    p.status = next
+    toast.success(next === 'published' ? 'Опубликован' : 'В черновик')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+
 async function move(idx: number, dir: number): Promise<void> {
   const newIdx = idx + dir
   if (newIdx < 0 || newIdx >= products.value.length) return
@@ -215,6 +235,167 @@ async function uploadImage(e: Event): Promise<void> {
   }
 }
 
+// === DUPLICATE ===
+async function duplicate(p: Product): Promise<void> {
+  try {
+    const r = await productsApi.duplicate(p.id)
+    toast.success(`Создана копия (черновик): ${r.slug}`)
+    await refresh()
+  } catch (e: any) {
+    toast.error(e?.message || 'Ошибка дублирования')
+  }
+}
+
+// === EXPORT CSV ===
+async function exportCsv(): Promise<void> {
+  exporting.value = true
+  try {
+    const r = await productsApi.exportCsv()
+    if (!r.ok) throw new Error('HTTP ' + r.status)
+    const blob = await r.blob()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'products-export.csv'
+    a.click()
+    URL.revokeObjectURL(a.href)
+    toast.success('CSV выгружен')
+  } catch (e: any) {
+    toast.error(e?.message || 'Ошибка экспорта')
+  } finally {
+    exporting.value = false
+  }
+}
+
+// === IMPORT ===
+function parseCsvLine(line: string): string[] {
+  const out: string[] = []
+  let cur = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i++ }
+        else inQuotes = false
+      } else cur += ch
+    } else {
+      if (ch === '"') inQuotes = true
+      else if (ch === ';') { out.push(cur); cur = '' }
+      else cur += ch
+    }
+  }
+  out.push(cur)
+  return out
+}
+
+function pickImportFile(): void {
+  importFileInput.value?.click()
+}
+
+async function handleImportFile(e: Event): Promise<void> {
+  const f = (e.target as HTMLInputElement).files?.[0]
+  if (!f) return
+  importing.value = true
+  try {
+    const text = await f.text()
+    let items: any[] = []
+    if (f.name.toLowerCase().endsWith('.json')) {
+      const parsed = JSON.parse(text)
+      items = Array.isArray(parsed) ? parsed : (parsed.items || [])
+    } else {
+      const lines = text.split(/\r?\n/).filter(l => l.trim())
+      if (lines.length < 2) throw new Error('CSV пустой или нет заголовка')
+      const headers = parseCsvLine(lines[0]).map(h => h.trim())
+      for (let i = 1; i < lines.length; i++) {
+        const vals = parseCsvLine(lines[i])
+        const row: any = {}
+        headers.forEach((h, idx) => {
+          let v: any = vals[idx] ?? ''
+          if (v === '') v = null
+          if (v != null && ['price', 'in_stock', 'recommended', 'sort_order'].includes(h)) {
+            const n = Number(v)
+            v = isNaN(n) ? null : n
+          }
+          row[h] = v
+        })
+        if (row.title) items.push(row)
+      }
+    }
+    if (!items.length) throw new Error('Нет данных для импорта')
+    const res = await productsApi.import(items)
+    toast.success(`Импорт: создано ${res.created}, обновлено ${res.updated}`)
+    await refresh()
+  } catch (e: any) {
+    toast.error(e?.message || 'Ошибка импорта')
+  } finally {
+    importing.value = false
+    if (importFileInput.value) importFileInput.value.value = ''
+  }
+}
+
+// === BULK ===
+function toggleAll(e: Event): void {
+  const checked = (e.target as HTMLInputElement).checked
+  selectedIds.value = checked ? filtered.value.map(p => p.id) : []
+}
+
+function toggleSelect(id: string): void {
+  const i = selectedIds.value.indexOf(id)
+  if (i === -1) selectedIds.value.push(id)
+  else selectedIds.value.splice(i, 1)
+}
+
+const allSelected = computed(() =>
+  filtered.value.length > 0 && selectedIds.value.length === filtered.value.length
+)
+
+function clearSelection(): void {
+  selectedIds.value = []
+  bulkCategory.value = ''
+  bulkStatus.value = ''
+  bulkInStock.value = ''
+  bulkPriceValue.value = ''
+  bulkPriceMode.value = 'pct+'
+}
+
+async function applyBulk(): Promise<void> {
+  if (!selectedIds.value.length) { toast.warning('Не выбрано ни одного товара'); return }
+  const changes: Record<string, any> = {}
+  if (bulkCategory.value) changes.category_id = bulkCategory.value
+  if (bulkStatus.value) changes.status = bulkStatus.value
+  if (bulkInStock.value) changes.in_stock = bulkInStock.value === '1'
+  const pv = bulkPriceValue.value.trim()
+  if (pv !== '' && !isNaN(Number(pv))) {
+    if (bulkPriceMode.value === 'pct+') changes.pricePct = Number(pv)
+    else if (bulkPriceMode.value === 'pct-') changes.pricePct = -Number(pv)
+    else if (bulkPriceMode.value === 'add') changes.priceAdd = Number(pv)
+    else if (bulkPriceMode.value === 'set') {
+      // Прямой установки цены нет в API bulk — делаем через update для каждого
+      bulkApplying.value = true
+      try {
+        const num = Number(pv)
+        for (const id of selectedIds.value) {
+          await productsApi.update(id, { price: num } as any)
+        }
+        toast.success(`Цена ${num} ₽ установлена для ${selectedIds.value.length} товаров`)
+        clearSelection()
+        await refresh()
+      } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+      finally { bulkApplying.value = false }
+      return
+    }
+  }
+  if (!Object.keys(changes).length) { toast.warning('Не выбрано ни одно действие'); return }
+  bulkApplying.value = true
+  try {
+    const r = await productsApi.bulk(selectedIds.value, changes)
+    toast.success(`Обновлено: ${r.updated} товаров`)
+    clearSelection()
+    await refresh()
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+  finally { bulkApplying.value = false }
+}  
+
 function productArt(p: Product): string {
   return p.image
     ? `<img src="${p.image}" alt="">`
@@ -232,15 +413,97 @@ function productArt(p: Product): string {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <input class="admin-search" v-model="query" placeholder="Поиск..." />
+        <button class="btn-admin-outline" :disabled="exporting" @click="exportCsv">
+          {{ exporting ? '...' : '⬇ Экспорт CSV' }}
+        </button>
+        <button class="btn-admin-outline" :disabled="importing" @click="pickImportFile">
+          {{ importing ? '...' : '⬆ Импорт' }}
+        </button>
+        <input
+          ref="importFileInput"
+          type="file"
+          accept=".csv,.json,text/csv,application/json"
+          style="display:none;"
+          @change="handleImportFile"
+        />
         <button class="btn-admin-primary" @click="openCreate">+ Добавить товар</button>
       </div>
     </div>
 
+        <!-- Bulk-панель (видна при выборе) -->
+    <div
+      v-if="selectedIds.length"
+      class="admin-card"
+      style="background:#e8f5e9;border-color:var(--green-700);margin-bottom:12px;"
+    >
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <div style="font-weight:700;color:var(--green-900);">
+          Выбрано: {{ selectedIds.length }}
+        </div>
+
+        <label class="form-field" style="min-width:180px;">
+          Категория
+          <select v-model="bulkCategory">
+            <option value="">— не менять —</option>
+            <option v-for="c in catalog.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </label>
+
+        <label class="form-field" style="min-width:140px;">
+          Статус
+          <select v-model="bulkStatus">
+            <option value="">— не менять —</option>
+            <option value="published">Опубликован</option>
+            <option value="draft">Черновик</option>
+          </select>
+        </label>
+
+        <label class="form-field" style="min-width:140px;">
+          Наличие
+          <select v-model="bulkInStock">
+            <option value="">— не менять —</option>
+            <option value="1">В наличии</option>
+            <option value="0">Под заказ</option>
+          </select>
+        </label>
+
+        <label class="form-field" style="min-width:120px;">
+          Цена
+          <input v-model="bulkPriceValue" type="text" inputmode="decimal" placeholder="0" />
+        </label>
+
+        <label class="form-field" style="min-width:160px;">
+          Действие с ценой
+          <select v-model="bulkPriceMode">
+            <option value="pct+">+ % (наценка)</option>
+            <option value="pct-">− % (скидка)</option>
+            <option value="add">+ ₽ (прибавка)</option>
+            <option value="set">= ₽ (установить)</option>
+          </select>
+        </label>
+
+        <button
+          class="btn-admin-primary"
+          :disabled="bulkApplying"
+          @click="applyBulk"
+        >{{ bulkApplying ? '...' : 'Применить' }}</button>
+        <button class="btn-admin-outline" @click="clearSelection">Сбросить</button>
+      </div>
+    </div>
+    
     <!-- Таблица -->
     <div class="admin-card" style="padding:0;overflow-x:auto;">
       <table class="admin-table">
         <thead>
-          <tr>
+         <tr>
+            <th style="width:32px;">
+              <input
+                type="checkbox"
+                :checked="allSelected"
+                @change="toggleAll"
+                style="accent-color:var(--green-700);width:16px;height:16px;"
+              />
+            </th>
             <th>Фото</th>
             <th>Наименование</th>
             <th>Категория</th>
@@ -252,14 +515,22 @@ function productArt(p: Product): string {
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">Загрузка…</td>
+            <td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Загрузка…</td>
           </tr>
           <tr v-else-if="!filtered.length">
-            <td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">
+            <td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">
               Не найдено
             </td>
           </tr>
           <tr v-for="(p, idx) in filtered" :key="p.id">
+            <td>
+              <input
+                type="checkbox"
+                :checked="selectedIds.includes(p.id)"
+                @change="toggleSelect(p.id)"
+                style="accent-color:var(--green-700);width:16px;height:16px;"
+              />
+            </td>
             <td>
               <div class="admin-thumb" v-html="productArt(p)"></div>
             </td>
@@ -300,8 +571,18 @@ function productArt(p: Product): string {
                 @click="move(products.indexOf(p), 1)"
               >↓</button>
             </td>
-            <td style="white-space:nowrap;">
+             <td style="white-space:nowrap;">
               <button class="btn-admin-outline" @click="openEdit(p)">Изменить</button>
+              <button
+                class="btn-admin-outline"
+                :title="p.status === 'published' ? 'В черновик' : 'Опубликовать'"
+                @click="toggleStatus(p)"
+              >{{ p.status === 'published' ? '📥' : '📤' }}</button>
+              <button
+                class="btn-admin-outline"
+                title="Дублировать"
+                @click="duplicate(p)"
+              >📋</button>
               <button class="btn-admin-danger" @click="remove(p)">Удалить</button>
             </td>
           </tr>
