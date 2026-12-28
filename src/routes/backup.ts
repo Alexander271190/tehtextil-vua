@@ -8,7 +8,11 @@ import { invalidateSettingsCache } from '../utils/settings-cache'
 const r = Router()
 r.use(authenticate, requirePermission('backup.manage'))
 
-const CONTENT_TABLES = ['categories', 'products', 'slides', 'pages'] as const
+const CONTENT_TABLES = [
+  'categories', 'products', 'slides', 'pages', 'notices',
+  'roles', 'permissions', 'role_permissions', 'users', 'orders',
+] as const
+
 const SAFE_COL = /^[a-z_][a-z0-9_]*$/i
 
 // 🐛 FIX: TIMESTAMP-колонки из JSON приходят в ISO формате ('2026-12-18T08:07:08.000Z')
@@ -28,11 +32,14 @@ function isoToMysql(v: unknown): unknown {
 
 r.get('/export', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const tables = ['categories','products','slides','settings','pages','orders','roles','permissions','role_permissions','users']
+    const tables = ['categories','products','slides','notices','settings','pages',
+      'orders','roles','permissions','role_permissions','users']
     const out: Record<string, any> = {}
     for (const t of tables) {
       const rows = await db.queryRows(`SELECT * FROM \`${t}\``)
-      if (t === 'users') rows.forEach((u: any) => delete u.password_hash)
+      // 🐛 FIX: убрали удаление password_hash — бэкап должен восстанавливать
+      // пользователей полностью (иначе после import войти нельзя).
+      // Эндпоинт защищён `backup.manage` (только суперадмин).
       out[t] = rows
     }
     res.json(out)
