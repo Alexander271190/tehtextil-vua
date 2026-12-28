@@ -16,12 +16,12 @@ export function esc(s: unknown): string {
 /**
  * Форматирование цены: 11650 → "11 650".
  */
-export function formatPrice(n: number | string | null | undefined): string {
+export function formatPrice(n: number | string | null | undefined, currency?: string): string {
   const num = Number(n)
-  if (!Number.isFinite(num)) return '0'
-  return num.toLocaleString('ru-RU')
+  if (!Number.isFinite(num)) return currency ? `0 ${currency}` : '0'
+  const s = num.toLocaleString('ru-RU')
+  return currency ? `${s} ${currency}` : s
 }
-
 /**
  * Форматирование даты в локальном формате.
  * ВАЖНО: сервер хранит время в UTC (timezone: 'Z' в pool.ts).
