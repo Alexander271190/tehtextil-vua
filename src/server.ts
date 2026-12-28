@@ -130,6 +130,22 @@ app.get('/tovar/:slug', async (req: Request, res: Response, next: NextFunction):
   } catch (e) { next(e) }
 })
 
+// SSR: общий каталог (без категории)
+app.get('/katalog', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rows = await db.queryRows<{ setting_value: string }>(
+      "SELECT setting_value FROM settings WHERE setting_key='tech'"
+    )
+    const t = JSON.parse(rows[0]?.setting_value || '{}')
+    const site = t.siteTitle || 'ООО «ТехТекстиль»'
+    renderWithMeta(res, 200, {
+      title: `Каталог товаров — ${site}`,
+      description: t.metaDescription || 'Каталог текстиля и хозтоваров оптом и в розницу.',
+      canonical: `${process.env.APP_URL || ''}/katalog`,
+    })
+  } catch { next() }
+})
+
 // SSR: категория
 app.get('/katalog/:slug', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
