@@ -139,6 +139,15 @@ export const useSettingsStore = defineStore('settings', () => {
     }
     st.textContent = t.customCss || ''
 
+        // Favicon (динамическая смена)
+    let fav = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null
+    if (!fav) {
+      fav = document.createElement('link')
+      fav.rel = 'icon'
+      document.head.appendChild(fav)
+    }
+    fav.href = t.faviconUrl || '/images/favicon.png?v=1'
+
     const ac = document.getElementById('analyticsContainer')
     if (ac && t.analyticsCode) {
       ac.innerHTML = ''
