@@ -13,6 +13,12 @@ const form = ref<Record<string, any>>({})
 const saving = ref(false)
 const formError = ref('')
 
+// === История действий ===
+const auditOpen = ref(false)
+const auditUser = ref<User | null>(null)
+const auditItems = ref<any[]>([])
+const auditLoading = ref(false)  
+
 async function refresh(): Promise<void> {
   try {
     const [u, r] = await Promise.all([usersApi.list(), rolesApi.list()])
@@ -85,6 +91,26 @@ async function forceLogout(u: User): Promise<void> {
     toast.success('Все сессии сброшены')
   } catch (e: any) { toast.error(e?.message || 'Ошибка') }
 }
+
+async function openAudit(u: User): Promise<void> {
+  auditUser.value = u
+  auditOpen.value = true
+  auditLoading.value = true
+  auditItems.value = []
+  try {
+    auditItems.value = await usersApi.audit(u.id, 100)
+  } catch (e: any) {
+    toast.error(e?.message || 'Ошибка загрузки истории')
+  } finally {
+    auditLoading.value = false
+  }
+}
+
+function closeAudit(): void {
+  auditOpen.value = false
+  auditUser.value = null
+  auditItems.value = []
+}  
 </script>
 
 <template>
