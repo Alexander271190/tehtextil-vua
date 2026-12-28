@@ -22,6 +22,7 @@ const cat = computed(() => catalog.categoryName(p.value.category_id))
 const hasP = computed(() => hasPrice(p.value))
 const img = computed(() => p.value.image || ART_SVG[p.value.art] || ART_SVG.whiteFold)
 const isOrdersEnabled = computed(() => settings.ordersEnabled)
+const currency = computed(() => settings.tech.currency || '₽')
 const phone = computed(() => settings.general.phone || '')
 
 function openModal(): void {
@@ -72,7 +73,7 @@ async function copyLink(): Promise<void> {
       <div class="product-footer">
         <div class="price-row">
           <div v-if="hasP" class="price-value">
-            {{ formatPrice(p.price!) }} ₽ <small>/ {{ p.unit }}</small>
+            {{ formatPrice(p.price!, currency) }} <small>/ {{ p.unit }}</small>
           </div>
           <div v-else class="price-on-request">Цена по запросу</div>
           <span style="font-size:11.5px;color:var(--text-muted);">с НДС</span>
