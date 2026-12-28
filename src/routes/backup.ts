@@ -11,6 +11,21 @@ r.use(authenticate, requirePermission('backup.manage'))
 const CONTENT_TABLES = ['categories', 'products', 'slides', 'pages'] as const
 const SAFE_COL = /^[a-z_][a-z0-9_]*$/i
 
+// 🐛 FIX: TIMESTAMP-колонки из JSON приходят в ISO формате ('2026-12-18T08:07:08.000Z')
+// MySQL не принимает ISO → конвертируем в 'YYYY-MM-DD HH:MM:SS' (UTC)
+function isoToMysql(v: unknown): unknown {
+  if (typeof v !== 'string') return v
+  // ISO 8601: YYYY-MM-DDTHH:MM...
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) {
+    const d = new Date(v)
+    if (!isNaN(d.getTime())) {
+      const pad = (n: number) => String(n).padStart(2, '0')
+      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`
+    }
+  }
+  return v
+}
+
 r.get('/export', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tables = ['categories','products','slides','settings','pages','orders','roles','permissions','role_permissions','users']
@@ -51,10 +66,12 @@ r.post('/import', async (req: Request, res: Response, next: NextFunction): Promi
           // 🐛 FIX: JSON-колонки из бэкапа могут прийти массивами → mysql2 раскроет → count mismatch
           const JSON_COLS = new Set(['specs', 'gallery'])
           const vals = cols.map(c => {
-            const v = row[c]
-            if (JSON_COLS.has(c) && v != null && typeof v !== 'string') return JSON.stringify(v)
-            return v
-          })
+           const v = row[c]
+           // JSON-колонки: array → string (иначе mysql2 раскроет → count mismatch)
+           if (JSON_COLS.has(c) && v != null && typeof v !== 'string') return JSON.stringify(v)
+           // TIMESTAMP: ISO → MySQL datetime
+          return isoToMysql(v)
+        })
 
           const placeholders = cols.map(() => '?').join(',')
           const updates = cols.map(c => `\`${c}\`=VALUES(\`${c}\`)`).join(',')
