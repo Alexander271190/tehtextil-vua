@@ -4,7 +4,8 @@ import { usersApi } from '@/api/users'
 import { rolesApi } from '@/api/roles'
 import { toast } from '@/composables/useToast'
 import type { Role, User } from '@/types/models'
-
+import { formatDate } from '@/utils/format'
+  
 const items = ref<User[]>([])
 const roles = ref<Role[]>([])
 const modalOpen = ref(false)
@@ -139,9 +140,10 @@ function closeAudit(): void {
             <td>
               <span v-if="u.active" class="tag-badge tag-green">Активен</span>
               <span v-else class="tag-badge tag-gray">Отключён</span>
-            </td>
+           </td>
             <td style="white-space:nowrap;">
               <button class="btn-admin-outline" @click="openEdit(u)">Изменить</button>
+              <button class="btn-admin-outline" @click="openAudit(u)" title="История действий">📜</button>
               <button class="btn-admin-outline" @click="forceLogout(u)">Разлогинить</button>
               <button class="btn-admin-danger" @click="remove(u)">Удалить</button>
             </td>
@@ -190,6 +192,49 @@ function closeAudit(): void {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+    
+        <!-- Модалка истории действий -->
+    <div v-if="auditOpen" class="admin-modal-overlay open" @click.self="closeAudit">
+      <div class="admin-modal" style="max-width:900px;">
+        <button
+          @click="closeAudit"
+          style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:#fff;font-size:18px;color:var(--text-muted);cursor:pointer;"
+        >×</button>
+        <h3>История действий: {{ auditUser?.login }} ({{ auditUser?.name }})</h3>
+        <div class="modal-sub">Последние 100 записей</div>
+
+        <div v-if="auditLoading" style="text-align:center;padding:24px;color:var(--text-muted);">Загрузка…</div>
+
+        <div v-else-if="!auditItems.length" style="text-align:center;padding:24px;color:var(--text-muted);">
+          Нет записей
+        </div>
+
+        <div v-else style="max-height:60vh;overflow-y:auto;">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th style="width:160px;">Время</th>
+                <th>Действие</th>
+                <th>Детали</th>
+                <th style="width:130px;">IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="l in auditItems" :key="l.id">
+                <td style="white-space:nowrap;">{{ formatDate(l.created_at) }}</td>
+                <td><strong>{{ l.action }}</strong></td>
+                <td>{{ l.details }}</td>
+                <td style="font-family:monospace;font-size:12px;">{{ l.ip || '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn-admin-primary" @click="closeAudit">Закрыть</button>
+        </div>
       </div>
     </div>
   </div>
