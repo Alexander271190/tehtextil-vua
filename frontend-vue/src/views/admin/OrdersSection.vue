@@ -150,7 +150,7 @@ function printPage(): void {
           <tr v-for="(i, idx) in (detail.items || [])" :key="idx">
             <td>{{ i.title }}</td>
             <td>{{ i.qty }}</td>
-            <td>{{ i.price != null ? formatPrice(i.price) + ' ₽' : 'по запросу' }}</td>
+            <td>{{ i.price != null ? formatPrice(i.price, currency) : 'по запросу' }}</td>
           </tr>
         </table>
 
