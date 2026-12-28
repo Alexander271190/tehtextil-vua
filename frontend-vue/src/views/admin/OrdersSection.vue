@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ordersApi } from '@/api/orders'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
