@@ -26,6 +26,7 @@ const activeImg = ref<string>('')
 
 const ordersEnabled = computed(() => settings.ordersEnabled)
 const phone = computed(() => settings.general.phone || '')
+const currency = computed(() => settings.tech.currency || '₽')
 
 // SEO-мета (обновляется при смене товара)
 useSeoMeta({
@@ -176,7 +177,7 @@ async function copyLink(): Promise<void> {
 
           <div class="pp-price">
             <template v-if="hasP">
-              <strong>{{ formatPrice(product.price!) }} ₽</strong>
+              <strong>{{ formatPrice(product.price!, currency) }}</strong>
               <small>/ {{ product.unit }}</small>
             </template>
             <span v-else class="price-on-request">Цена по запросу</span>
