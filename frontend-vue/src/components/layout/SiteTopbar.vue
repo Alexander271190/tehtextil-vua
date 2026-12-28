@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
-
+import { downloadPriceList } from '@/utils/priceList'
+  
 const settings = useSettingsStore()
 const auth = useAuthStore()
 const g = computed(() => settings.general)
@@ -18,7 +19,7 @@ const g = computed(() => settings.general)
       </div>
       <div class="topbar-right">
         <a :href="'mailto:' + g.email">✉ {{ g.email }}</a>
-        <a href="#" @click.prevent style="color:#fff;font-weight:600;">
+        <a href="#" @click.prevent="downloadPriceList" style="color:#fff;font-weight:600;">
           ⬇ {{ g.priceListLabel || 'Скачать прайс-лист' }}
         </a>
         <div style="display:flex;align-items:center;gap:12px;">
