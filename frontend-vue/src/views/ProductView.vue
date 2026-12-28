@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { useCartStore } from '@/stores/cart'
 import { useCatalogStore } from '@/stores/catalog'
 import { toast } from '@/composables/useToast'
+import { useSeoMeta } from '@/composables/useSeoMeta'  
 import { ART_SVG } from '@/utils/constants'
 import { formatPrice, hasPrice, telHref } from '@/utils/format'
 import { copyProductLink } from '@/utils/slug'
@@ -25,6 +26,34 @@ const activeImg = ref<string>('')
 
 const ordersEnabled = computed(() => settings.ordersEnabled)
 const phone = computed(() => settings.general.phone || '')
+
+// SEO-мета (обновляется при смене товара)
+useSeoMeta({
+  title: computed(() => product.value
+    ? (product.value.seo_title || `${product.value.title} — купить оптом | ТехТекстиль`)
+    : 'Товар не найден | ТехТекстиль'),
+  description: computed(() => product.value
+    ? (product.value.seo_description || (product.value.description || '').replace(/<[^>]+>/g, '').slice(0, 160))
+    : ''),
+  canonical: computed(() => product.value?.slug
+    ? `${location.origin}/tovar/${product.value.slug}`
+    : undefined),
+  ogImage: computed(() => product.value?.image
+    ? `${location.origin}${product.value.image}`
+    : undefined),
+  jsonLd: computed(() => product.value ? {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.value.title,
+    description: product.value.description || '',
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'RUB',
+      price: product.value.price != null ? String(product.value.price) : undefined,
+      availability: product.value.in_stock ? 'InStock' : 'PreOrder',
+    },
+  } : undefined),
+})
 
 const hasP = computed(() => product.value ? hasPrice(product.value) : false)
 const gallery = computed<string[]>(() => {
@@ -60,7 +89,6 @@ async function load(slug: string): Promise<void> {
     const data = await productsApi.getPublic(slug)
     product.value = data.product
     related.value = data.related || []
-    if (data.product.seo_title) document.title = data.product.seo_title
   } catch (e: any) {
     if (e?.status === 404) notFound.value = true
     else toast.error(e?.message || 'Ошибка загрузки товара')
