@@ -8,8 +8,11 @@ import { ART_SVG } from '@/utils/constants'
 import { formatPrice, hasPrice } from '@/utils/format'
 import type { Product } from '@/types/models'
 import QuillEditor from '@/components/QuillEditor.vue'
+import { useSettingsStore } from '@/stores/settings'
 
 const catalog = useCatalogStore()
+const settings = useSettingsStore()
+const currency = computed(() => settings.tech.currency || '₽')
 const products = ref<Product[]>([])
 const loading = ref(false)
 const query = ref('')
@@ -550,7 +553,7 @@ function productArt(p: Product): string {
             </td>
             <td>{{ catalog.categoryName(p.category_id) }}</td>
             <td>
-              <template v-if="hasPrice(p)">{{ formatPrice(p.price!) }} ₽</template>
+              <template v-if="hasPrice(p)">{{ formatPrice(p.price!, currency) }}</template>
               <span v-else class="tag-badge tag-amber">По запросу</span>
             </td>
             <td>
