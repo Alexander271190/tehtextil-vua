@@ -7,6 +7,7 @@ import { telHref } from '@/utils/format'
 import CategoryList from './CategoryList.vue'
 import CatalogFilters from './CatalogFilters.vue'
 import ProductCard from '@/components/product/ProductCard.vue'
+import { useSeoMeta } from '@/composables/useSeoMeta'  
 
 const catalog = useCatalogStore()
 const settings = useSettingsStore()
@@ -34,6 +35,23 @@ onMounted(syncFromRoute)
 watch(() => route.fullPath, syncFromRoute)
 
 const pageTitle = computed(() => catalog.catalogTitle)
+  
+useSeoMeta({
+  title: computed(() => {
+    const c = catalog.currentCategoryObj
+    return c
+      ? (c.seo_title || `${c.name} — купить оптом | ТехТекстиль`)
+      : 'Каталог товаров | ТехТекстиль'
+  }),
+  description: computed(() => catalog.currentCategoryObj?.seo_description || ''),
+  canonical: computed(() => {
+    const c = catalog.currentCategoryObj
+    return c?.slug
+      ? `${location.origin}/katalog/${c.slug}`
+      : `${location.origin}/katalog`
+  }),
+})  
+  
 const activeCrumb = computed(() => catalog.currentCategory === 'all'
   ? 'Все категории'
   : catalog.currentCategoryObj?.name || '')
