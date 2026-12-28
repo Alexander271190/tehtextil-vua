@@ -20,12 +20,24 @@ function syncFromRoute(): void {
 
   if (slug) {
     const cat = catalog.categories.find(c => c.slug === slug)
-    catalog.selectCategory(cat ? cat.id : 'all')
+    if (!cat) {
+      // 🐛 FIX: невалидный slug → сбросить категорию + почистить URL
+      catalog.selectCategory('all')
+      router.replace('/katalog')
+      return
+    }
+    catalog.selectCategory(cat.id)
     return
   }
   if (catQuery) {
     const exists = catalog.categories.some(c => c.id === catQuery)
-    catalog.selectCategory(exists ? catQuery : 'all')
+    if (!exists) {
+      // 🐛 FIX: невалидный ?cat= → сбросить + почистить URL
+      catalog.selectCategory('all')
+      router.replace('/katalog')
+      return
+    }
+    catalog.selectCategory(catQuery)
     return
   }
   catalog.selectCategory('all')
