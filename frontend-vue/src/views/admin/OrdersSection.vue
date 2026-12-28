@@ -6,8 +6,11 @@ import { toast } from '@/composables/useToast'
 import { ORDER_STATUS_LABELS } from '@/utils/constants'
 import { formatDate, formatPrice } from '@/utils/format'
 import type { Order } from '@/types/models'
-
+import { useSettingsStore } from '@/stores/settings'
+  
 const auth = useAuthStore()
+const settings = useSettingsStore()
+const currency = computed(() => settings.tech.currency || '₽')
 const items = ref<Order[]>([])
 const loading = ref(false)
 const detail = ref<Order | null>(null)
@@ -113,7 +116,7 @@ function printPage(): void {
             <td>{{ o.company || '—' }}</td>
             <td><span :class="statusClass(o.status)">{{ ORDER_STATUS_LABELS[o.status] || o.status }}</span></td>
             <td>{{ (o.items || []).length }}</td>
-            <td><strong>{{ formatPrice(o.total) }} ₽</strong></td>
+            <td><strong>{{ formatPrice(o.total, currency) }}</strong></td>
             <td>
               <button class="btn-admin-outline" @click="openDetail(o)">Открыть</button>
             </td>
@@ -152,7 +155,7 @@ function printPage(): void {
         </table>
 
         <div style="font-size:18px;font-weight:800;color:var(--green-900);margin-top:10px;">
-          Итого: {{ formatPrice(detail.total) }} ₽
+          Итого: {{ formatPrice(detail.total, currency) }}
         </div>
 
         <div class="form-grid" style="margin-top:14px;">
