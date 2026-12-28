@@ -77,7 +77,7 @@ function logout(): void {
       <header class="admin-topbar">
         <div class="admin-brand">
           <div class="admin-logo" style="background:#fff;border:1px solid var(--border);">
-            <img src="/images/logo-icon.png" alt="" style="width:26px;height:26px;object-fit:contain;display:block;" />
+            <img :src="settings.tech.logoUrl || '/images/logo-icon.png'" alt="" style="width:26px;height:26px;object-fit:contain;display:block;" />
           </div>
           <div>
             <strong>Панель управления</strong>
