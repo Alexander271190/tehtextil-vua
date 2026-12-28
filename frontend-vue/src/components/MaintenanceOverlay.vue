@@ -14,6 +14,7 @@ function openLogin(): void {
 <template>
   <div class="maintenance-overlay">
     <div class="maintenance-box">
+      <img :src="settings.tech.logoUrl || '/images/logo-icon.png'" alt="" style="height:56px;object-fit:contain;margin-bottom:8px;" />
       <h2>{{ settings.general.brandName || 'ТехТекстиль' }}</h2>
       <p>{{ settings.tech.maintenanceText || 'Сайт на техническом обслуживании.' }}</p>
       <p v-if="settings.general.phone">
