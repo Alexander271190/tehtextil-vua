@@ -15,6 +15,7 @@ const contact = ref('')
 const delivery = ref('')
 
 const deliveryOptions = computed(() => settings.delivery.deliveryOptions || ['Самовывоз'])
+const currency = computed(() => settings.tech.currency || '₽')
 const sum = computed(() => cart.total)
 
 // Сброс полей при закрытии drawer
@@ -90,7 +91,7 @@ async function submit(): Promise<void> {
               style="margin-top:4px;font-weight:600;"
               :style="{ color: it.hasPrice ? 'var(--green-900)' : '#9a5b00' }"
             >
-              {{ it.hasPrice ? formatPrice(it.lineTotal!) + ' ₽' : 'Цена по запросу' }}
+              {{ it.hasPrice ? formatPrice(it.lineTotal!, currency) : 'Цена по запросу' }}
             </div>
           </div>
           <button
@@ -130,7 +131,7 @@ async function submit(): Promise<void> {
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;">
           <span style="font-size:13.5px;color:var(--text-muted);">Итого:</span>
           <strong style="font-size:18px;color:var(--green-900);">
-            {{ formatPrice(sum) }} ₽
+            {{ formatPrice(sum, currency) }}
           </strong>
         </div>
         <div v-if="cart.hasRequestItems" style="font-size:12px;color:#9a5b00;margin-bottom:10px;">
