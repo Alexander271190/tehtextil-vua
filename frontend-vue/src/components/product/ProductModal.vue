@@ -33,6 +33,7 @@ const img = computed(() => {
 })
 const catName = computed(() => p.value ? catalog.categoryName(p.value.category_id) : '')
 const ordersEnabled = computed(() => settings.ordersEnabled)
+const currency = computed(() => settings.tech.currency || '₽')
 const phone = computed(() => settings.general.phone || '')
 
 function close(): void {
@@ -99,7 +100,7 @@ async function copyLink(): Promise<void> {
 
           <div>
             <div v-if="hasP" class="price-value" style="font-size:24px;">
-              {{ formatPrice(p!.price!) }} ₽ <small>/ {{ p!.unit }}</small>
+              {{ formatPrice(p!.price!, currency) }} <small>/ {{ p!.unit }}</small>
             </div>
             <div v-else class="price-on-request" style="font-size:19px;">Цена по запросу</div>
           </div>
