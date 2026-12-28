@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useCatalogStore } from '@/stores/catalog'
 import { toast } from '@/composables/useToast'
+import { useSeoMeta } from '@/composables/useSeoMeta'  
 import { downloadPriceList } from '@/utils/priceList' 
 import HeroSlider from '@/components/slider/HeroSlider.vue'
 import CatalogBody from '@/components/catalog/CatalogBody.vue'
@@ -10,6 +11,12 @@ import ProductCard from '@/components/product/ProductCard.vue'
 
 const settings = useSettingsStore()
 const catalog = useCatalogStore()
+
+useSeoMeta({
+  title: computed(() => settings.tech.siteTitle || 'ООО «ТехТекстиль»'),
+  description: computed(() => settings.tech.metaDescription || ''),
+  canonical: computed(() => `${location.origin}/`),
+})
 
 const c = computed(() => settings.content)
 
