@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pagesApi } from '@/api/pages'
 import type { Page } from '@/types/models'
-
+import { useSeoMeta } from '@/composables/useSeoMeta'
+  
 const route = useRoute()
 const loading = ref(true)
 const notFound = ref(false)
 const page = ref<Page | null>(null)
+
+useSeoMeta({
+  title: computed(() => page.value
+    ? (page.value.seo_title || page.value.title)
+    : 'Страница не найдена | ТехТекстиль'),
+  description: computed(() => page.value?.seo_description || ''),
+  canonical: computed(() => page.value?.slug
+    ? `${location.origin}/p/${page.value.slug}`
+    : undefined),
+})
 
 async function load(slug: string): Promise<void> {
   loading.value = true
@@ -16,9 +27,6 @@ async function load(slug: string): Promise<void> {
   try {
     const data = await pagesApi.getPublic(slug)
     page.value = data
-    if (data.seo_title || data.title) {
-      document.title = data.seo_title || data.title
-    }
     window.scrollTo({ top: 0 })
   } catch (e: any) {
     if (e?.status === 404) notFound.value = true
