@@ -17,7 +17,7 @@ const r = computed(() => g.value.requisites || { ogrn: '', inn: '', kpp: '' })
       <div class="footer-grid">
         <div>
           <RouterLink to="/" class="logo">
-            <img src="/images/logo-icon.png" class="logo-icon" :alt="g.brandName || 'ТехТекстиль'" />
+            <img :src="settings.tech.logoUrl || '/images/logo-icon.png'" class="logo-icon" :alt="g.brandName || 'ТехТекстиль'" />
             <div class="logo-text">
               <strong>{{ g.brandName }}</strong>
               <span>Интернет-магазин {{ String(g.domain || '').split('•')[0].trim() }}</span>
