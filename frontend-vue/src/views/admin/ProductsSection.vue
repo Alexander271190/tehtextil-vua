@@ -213,6 +213,12 @@ async function toggleStatus(p: Product): Promise<void> {
 }
 
 async function move(idx: number, dir: number): Promise<void> {
+  // 🐛 FIX: при активном фильтре idx — из filtered, а products — полный список.
+  // Порядок в полном списке двигается непредсказуемо. Требуем сбросить фильтр.
+  if (query.value.trim()) {
+    toast.warning('Сбросьте фильтр для изменения порядка')
+    return
+  }
   const newIdx = idx + dir
   if (newIdx < 0 || newIdx >= products.value.length) return
   const ids = products.value.map(p => p.id)
@@ -225,7 +231,7 @@ async function move(idx: number, dir: number): Promise<void> {
     toast.error(e?.message || 'Ошибка')
   }
 }
-
+  
 async function uploadImage(e: Event): Promise<void> {
   const f = (e.target as HTMLInputElement).files?.[0]
   if (!f) return
@@ -564,13 +570,15 @@ function productArt(p: Product): string {
               <button
                 class="btn-admin-outline"
                 style="padding:3px 8px;"
-                :disabled="idx === 0"
+                :disabled="!!query.trim() || idx === 0"
+                :title="query.trim() ? 'Сбросьте фильтр' : ''"
                 @click="move(products.indexOf(p), -1)"
               >↑</button>
               <button
                 class="btn-admin-outline"
                 style="padding:3px 8px;"
-                :disabled="idx === filtered.length - 1"
+                :disabled="!!query.trim() || idx === filtered.length - 1"
+                :title="query.trim() ? 'Сбросьте фильтр' : ''"
                 @click="move(products.indexOf(p), 1)"
               >↓</button>
             </td>
