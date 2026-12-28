@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterView } from 'vue-router'
-import { fetchPublicBootstrap } from '@/api/bootstrap'
+import { fetchPublicBootstrap, fetchAdminBootstrap } from '@/api/bootstrap'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useCatalogStore } from '@/stores/catalog'
@@ -32,7 +32,9 @@ const cart = useCartStore()
 onMounted(async () => {
   try {
     await auth.init()
-    const data = await fetchPublicBootstrap()
+    const data = auth.isAuthenticated
+      ? await fetchAdminBootstrap()
+      : await fetchPublicBootstrap()
     settings.load(data.settings)
     catalog.load(data.products, data.categories)
     notices.load(data.notices)
