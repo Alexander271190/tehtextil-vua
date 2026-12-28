@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useCatalogStore } from '@/stores/catalog'
 import { toast } from '@/composables/useToast'
+import { downloadPriceList } from '@/utils/priceList' 
 import HeroSlider from '@/components/slider/HeroSlider.vue'
 import CatalogBody from '@/components/catalog/CatalogBody.vue'
 import ProductCard from '@/components/product/ProductCard.vue'
@@ -50,7 +51,7 @@ function submitRfq(e: Event): void {
           </div>
           <div class="hero-actions">
             <a href="#catalog" class="btn-white">{{ c.heroBtn1 || 'Перейти в каталог' }}</a>
-            <button class="btn-outline-white">{{ c.heroBtn2 || 'Скачать прайс-лист' }}</button>
+            <button class="btn-outline-white" @click="downloadPriceList">{{ c.heroBtn2 || 'Скачать прайс-лист' }}</button>
           </div>
         </div>
 
