@@ -2,7 +2,10 @@
 import { computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { telHref } from '@/utils/format'
+import { downloadPriceList } from '@/utils/priceList'
+import { useCartStore } from '@/stores/cart'
 
+const cart = useCartStore()  
 const settings = useSettingsStore()
 const g = computed(() => settings.general)
 const r = computed(() => g.value.requisites || { ogrn: '', inn: '', kpp: '' })
@@ -31,8 +34,8 @@ const r = computed(() => g.value.requisites || { ogrn: '', inn: '', kpp: '' })
           <h5>Компания</h5>
           <ul>
             <li><RouterLink to="/p/about">О компании</RouterLink></li>
-            <li><a href="#" @click.prevent>Прайс-лист</a></li>
-            <li><a href="#" @click.prevent>Оформить заявку</a></li>
+            <li><a href="#" @click.prevent="downloadPriceList">Прайс-лист</a></li>
+            <li><a href="#" @click.prevent="cart.open()">Оформить заявку</a></li>
             <li><RouterLink to="/admin">Панель управления</RouterLink></li>
           </ul>
         </div>
