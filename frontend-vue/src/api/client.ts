@@ -29,7 +29,9 @@ export function setToken(t: string): void {
 export interface ApiError extends Error {
   status?: number
   code?: string
+  errors?: string[]
 }
+
 
 /**
  * Базовый запрос к API.
@@ -86,6 +88,9 @@ export async function request<T = any>(
       `HTTP ${res.status}`
     ) as ApiError
     err.status = res.status
+    if (data && typeof data === 'object' && Array.isArray(data.errors)) {
+      err.errors = data.errors
+    }
     throw err
   }
 
