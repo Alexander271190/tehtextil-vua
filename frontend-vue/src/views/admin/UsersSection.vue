@@ -6,6 +6,7 @@ import { toast } from '@/composables/useToast'
 import type { Role, User } from '@/types/models'
 import { formatDate } from '@/utils/format'
 import { authApi, type PasswordPolicy } from '@/api/auth'
+import { useAuthStore } from '@/stores/auth'
   
 const items = ref<User[]>([])
 const roles = ref<Role[]>([])
@@ -16,7 +17,7 @@ const saving = ref(false)
 const formError = ref('')
 const formErrors = ref<string[]>([])
 const policy = ref<PasswordPolicy | null>(null)
-
+const auth = useAuthStore()
 onMounted(async () => {
   try { policy.value = (await authApi.getPasswordPolicy()) as unknown as PasswordPolicy }
   catch { /* подсказка просто не появится */ }
@@ -157,6 +158,13 @@ async function copyTempPassword(): Promise<void> {
     toast.success('Пароль скопирован')
   } catch { toast.error('Не удалось скопировать') }
 }
+async function impersonate(u: User): Promise<void> {
+  if (!confirm(`Войти от имени «${u.login}»? Ваши действия запишутся в историю этого пользователя.`)) return
+  try {
+    await auth.impersonate(u.id)
+    window.location.href = '/admin'
+  } catch (e: any) { toast.error(e?.message || 'Ошибка имперсонации') }
+}
  
 </script>
 
@@ -187,14 +195,20 @@ async function copyTempPassword(): Promise<void> {
               <span v-if="u.active" class="tag-badge tag-green">Активен</span>
               <span v-else class="tag-badge tag-gray">Отключён</span>
            </td>
-            <td style="white-space:nowrap;">
-              <button class="btn-admin-outline" @click="openEdit(u)">Изменить</button>
-              <button class="btn-admin-outline" @click="openAudit(u)" title="История действий">📜</button>
-              <button class="btn-admin-outline" @click="forceLogout(u)">Разлогинить</button>
-              <button class="btn-admin-outline" @click="resetPassword(u)">Сбросить пароль</button>
-              <button class="btn-admin-danger" @click="remove(u)">Удалить</button>
-            </td>
-          </tr>
+             <td style="white-space:nowrap;">
+             <button class="btn-admin-outline" @click="openEdit(u)">Изменить</button>
+             <button class="btn-admin-outline" @click="openAudit(u)" title="История действий">📜</button>
+           <button
+             v-if="auth.isSuperadmin && u.role !== 'superadmin' && u.id !== auth.user?.id"
+             class="btn-admin-outline"
+             title="Войти от имени этого пользователя"
+             @click="impersonate(u)"
+             >👁</button>
+          <button class="btn-admin-outline" @click="forceLogout(u)">Разлогинить</button>
+          <button class="btn-admin-outline" @click="resetPassword(u)">Сбросить пароль</button>
+          <button class="btn-admin-danger" @click="remove(u)">Удалить</button>
+          </td>
+        </tr>
         </tbody>
       </table>
     </div>
