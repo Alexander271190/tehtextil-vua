@@ -5,11 +5,13 @@ import { useSettingsStore } from '@/stores/settings'
 import { useCatalogStore } from '@/stores/catalog'
 import { toast } from '@/composables/useToast'
 import { formatPrice } from '@/utils/format'
-
+import { telHref } from '@/utils/format'
+  
 const cart = useCartStore()
 const settings = useSettingsStore()
 const catalog = useCatalogStore()
-
+const phone = computed(() => settings.general.phone || '')
+const ordersEnabled = computed(() => settings.ordersEnabled)
 const company = ref('')
 const contact = ref('')
 const delivery = ref('')
@@ -137,11 +139,21 @@ async function submit(): Promise<void> {
         <div v-if="cart.hasRequestItems" style="font-size:12px;color:#9a5b00;margin-bottom:10px;">
           * Позиции «по запросу» рассчитает менеджер.
         </div>
-        <button
-          class="btn-card-primary"
-          style="width:100%;padding:11px;font-size:14.5px;"
-          @click="submit"
-        >Отправить заявку</button>
+<template v-if="ordersEnabled">
+  <button class="btn-card-primary" style="width:100%;padding:11px;font-size:14.5px;" @click="submit">
+    Отправить заявку
+  </button>
+</template>
+<template v-else>
+  <div style="font-size:13px;color:#9a5b00;margin-bottom:10px;">
+    Приём онлайн-заявок временно отключён.
+  </div>
+  <a
+    class="btn-card-request"
+    style="width:100%;padding:11px;font-size:14px;text-decoration:none;text-align:center;display:block;"
+    :href="telHref(phone)"
+  >📞 Позвонить по телефону</a>
+</template>
       </div>
     </template>
   </aside>
