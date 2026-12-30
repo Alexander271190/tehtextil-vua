@@ -27,6 +27,8 @@ const form = ref({
   passwordRequireDigit: t.value.passwordRequireDigit !== false,
   passwordRequireSpecial: t.value.passwordRequireSpecial !== false,
   passwordForbidSpaces: t.value.passwordForbidSpaces !== false,
+  impersonationMode: t.value.impersonationMode || 'admin',
+  idleTimeoutMinutes: t.value.idleTimeoutMinutes ?? 30,
 })
 
 const saving = ref(false)
@@ -61,8 +63,11 @@ async function save(): Promise<void> {
       passwordRequireDigit: form.value.passwordRequireDigit,
       passwordRequireSpecial: form.value.passwordRequireSpecial,
       passwordForbidSpaces: form.value.passwordForbidSpaces,
+      impersonationMode: ['off', 'admin', 'all_admins'].includes(form.value.impersonationMode)
+        ? form.value.impersonationMode : 'admin',
+      idleTimeoutMinutes: Math.max(1, Math.min(1440, Number(form.value.idleTimeoutMinutes) || 30)),
 
-    }
+     }
     await settingsApi.update({ tech })
     settings.tech = tech as any
     settings.applyTechSettings()
@@ -145,6 +150,22 @@ async function save(): Promise<void> {
         </div>
       </div>
 
+      <div class="admin-card">
+        <h3>Безопасность сессий</h3>
+        <div class="form-grid">
+          <label class="form-field full">Имперсонация — кто может входить от имени пользователей
+            <select v-model="form.impersonationMode">
+              <option value="off">Выключена</option>
+              <option value="admin">Только суперадмин</option>
+              <option value="all_admins">Суперадмин и администраторы</option>
+            </select>
+            <span class="sec-desc">Запись в историю действий: «Имперсонация» и «Завершение имперсонации».</span>
+          </label>
+          <label class="form-field">Авто-разлогин, мин (простой)
+            <input v-model.number="form.idleTimeoutMinutes" type="number" min="1" max="1440" />
+          </label>
+        </div>
+      </div>
 
       <div class="admin-card">
         <h3>Коды</h3>
