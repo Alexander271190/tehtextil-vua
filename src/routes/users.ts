@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import * as db from '../db'
 import { authenticate, requirePermission } from '../middleware/auth'
 import { logAction } from '../utils/audit'
-import { validatePassword } from '../middleware/passwordPolicy'
+import { validatePassword, getPasswordPolicy } from '../middleware/passwordPolicy'
 import type { User, Role } from '../types'
 import crypto from 'crypto'
 
@@ -31,7 +31,7 @@ r.use(authenticate, requirePermission('users.manage'))
 r.get('/', async (_req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows(`
     SELECT u.id, u.login, u.name, u.role, u.role_id, r.slug AS role_slug,
-           u.email, u.active, u.last_login, u.last_ip, u.created_at
+           u.email, u.active, u.last_login, u.last_ip, u.created_at, u.must_change_password
     FROM users u LEFT JOIN roles r ON r.id = u.role_id
     ORDER BY u.id ASC
   `)
@@ -53,7 +53,9 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
       res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
     }
   } else {
-    finalPassword = generateTempPassword(12)
+    const policy = await getPasswordPolicy()
+    const len = Math.min(Math.max(12, policy.minLength), policy.maxLength)
+    finalPassword = generateTempPassword(len)
     mustChange = 1
   }
 
@@ -127,7 +129,7 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
     if (!policyCheck.ok) {
       res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
     }
-    ph = await bcrypt.hash(password, 10)
+   ph = await bcrypt.hash(String(password), 10)
   }
 
   const finalRoleSlug = newRoleRow ? newRoleRow.slug : u.role
@@ -136,9 +138,10 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
 
   await db.queryExec(
     `UPDATE users SET name=?, role=?, role_id=?, email=?, active=?,
-       password_hash=COALESCE(?, password_hash) WHERE id=?`,
+       password_hash=COALESCE(?, password_hash), must_change_password=? WHERE id=?`,
     [name || u.name, finalRoleSlug, finalRoleId, finalEmail,
-     willBeActive ? 1 : 0, ph, u.id]
+     willBeActive ? 1 : 0, ph,
+     ph !== null ? 0 : (u.must_change_password || 0), u.id]
   )
   await logAction(req.user, 'Изменение пользователя', u.login, req.ip)
   res.json({ ok: true })
