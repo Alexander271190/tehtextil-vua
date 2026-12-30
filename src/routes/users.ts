@@ -50,7 +50,7 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
   if (finalPassword) {
     const policyCheck = await validatePassword(finalPassword)
     if (!policyCheck.ok) {
-      res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
+      res.status(400).json({ error: 'Пароль не соответствует требованиям', code: 'password_policy', errors: policyCheck.errors }); return
     }
   } else {
     const policy = await getPasswordPolicy()
@@ -76,7 +76,7 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
 
   const loginN = String(login).toLowerCase().trim()
   const exists = await db.queryRows<{ id: number }>('SELECT id FROM users WHERE login=?', [loginN])
-  if (exists.length) { res.status(409).json({ error: 'Пользователь уже существует' }); return }
+  if (exists.length) { res.status(409).json({ error: 'Пользователь уже существует', code: 'duplicate_login' }); return }
 
   const h = await bcrypt.hash(finalPassword, 10)
   const ins = await db.queryExec(
@@ -97,7 +97,7 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
   const u = rows[0]
 
   if (u.id === req.user!.id && active === false) {
-    res.status(400).json({ error: 'Нельзя отключить себя' }); return
+    res.status(400).json({ error: 'Нельзя отключить себя', code: 'cannot_disable_self'}); return
   }
 
   let newRoleRow: Role | null = null
@@ -119,7 +119,7 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
       [u.id]
     )
     if (Number(c.c) === 0) {
-      res.status(400).json({ error: 'Нельзя отключить последнего суперадмина' }); return
+      res.status(400).json({ error: 'Нельзя отключить последнего суперадмина', code: 'last_superadmin' }); return
     }
   }
 
@@ -127,7 +127,7 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
   if (password) {
     const policyCheck = await validatePassword(String(password))
     if (!policyCheck.ok) {
-      res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
+      res.status(400).json({ error: 'Пароль не соответствует требованиям', code: 'password_policy', errors: policyCheck.errors }); return
     }
    ph = await bcrypt.hash(String(password), 10)
   }
@@ -153,10 +153,10 @@ r.delete('/:id', async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.id])
   if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
   const u = rows[0]
-  if (u.id === req.user!.id) { res.status(400).json({ error: 'Нельзя удалить себя' }); return }
+  if (u.id === req.user!.id) { res.status(400).json({ error: 'Нельзя удалить себя', code: 'cannot_delete_self' }); return }
   if (u.role === 'superadmin') {
     const [c] = await db.queryRows<{ c: number }>("SELECT COUNT(*) c FROM users WHERE role='superadmin'")
-    if (Number(c.c) <= 1) { res.status(400).json({ error: 'Нельзя удалить последнего суперадмина' }); return }
+    if (Number(c.c) <= 1) { res.status(400).json({ error: 'Нельзя удалить последнего суперадмина', code: 'last_superadmin' }); return }
   }
   await db.queryExec('DELETE FROM users WHERE id=?', [u.id])
   await logAction(req.user, 'Удаление пользователя', u.login, req.ip)
