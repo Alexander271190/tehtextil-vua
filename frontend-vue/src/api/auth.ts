@@ -15,4 +15,7 @@ export const authApi = {
   changePassword: (oldPassword: string, newPassword: string) =>
     http.post<{ ok: boolean }>('/auth/change-password', { oldPassword, newPassword }),
   getPasswordPolicy: () => http.get<PasswordPolicy>('/auth/password-policy'),
+  impersonate: (userId: number) => http.post<{ token: string; user: User }>(`/auth/impersonate/${userId}`, {}),
+  stopImpersonate: () => http.post<{ token: string; user: User }>('/auth/stop-impersonate', {}),
+
 }
