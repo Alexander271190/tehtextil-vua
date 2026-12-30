@@ -15,6 +15,7 @@ export interface User {
   last_login?: string | null
   last_ip?: string | null
   created_at?: string
+  must_change_password?: number
 }
 
 export interface Category {
@@ -335,9 +336,11 @@ export interface CartItem {
 
 export interface LoginResponse {
   token: string
-  user: Pick<User, 'id' | 'login' | 'name' | 'role'>
+  user: Pick<User, 'id' | 'login' | 'name' | 'role' | 'must_change_password'>
   permissions: string[] | null
+  needPasswordChange?: boolean
 }
+
 
 export interface ProductPublicResponse {
   product: Product
