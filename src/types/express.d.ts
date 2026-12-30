@@ -5,6 +5,8 @@ declare global {
     interface Request {
       user?: User
       permissions?: Set<string>
+      impersonatedBy?: number
+      impersonatedByName?: string
     }
   }
 }
