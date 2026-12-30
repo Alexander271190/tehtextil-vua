@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { http, getToken, setToken } from '@/api/client'
 import type { LoginResponse, User } from '@/types/models'
+import { toast } from '@/composables/useToast'
 
 export const useAuthStore = defineStore('auth', () => {
   // --- State ---
@@ -37,26 +38,38 @@ export const useAuthStore = defineStore('auth', () => {
    * Токен уже в localStorage (client.ts читает его при импорте),
    * здесь проверяем его через /auth/verify.
    */
-  async function init(): Promise<void> {
-    const savedOrig = localStorage.getItem('admin_original_token')
-    if (savedOrig) {
-      originalToken.value = savedOrig
-      originalUser.value = JSON.parse(localStorage.getItem('admin_original_user') || 'null')
-    }
-    if (!getToken()) return
-
-    try {
-      const r = await http.get<{ user: User; permissions: string[] | null }>('/auth/verify')
-      user.value = r.user
-      permissions.value = new Set(r.permissions || [])
-    } catch {
-      // Токен просрочен / пользователь отключён → сброс
-      setToken('')
-      user.value = null
-      permissions.value = new Set()
-    }
+async function init(): Promise<void> {
+  const savedOrig = localStorage.getItem('admin_original_token')
+  if (savedOrig) {
+    originalToken.value = savedOrig
+    originalUser.value = JSON.parse(localStorage.getItem('admin_original_user') || 'null')
   }
+  if (!getToken()) return
 
+  const oldPerms = permissions.value
+  const oldRole = user.value?.role
+
+  try {
+    const r = await http.get<{ user: User; permissions: string[] | null }>('/auth/verify')
+    user.value = r.user
+    permissions.value = new Set(r.permissions || [])
+
+    // Если это не первичная инициализация (была старая роль/права) — сравнить
+    if (oldRole && oldRole !== r.user.role) {
+      toast.info('Ваша роль обновлена: ' + r.user.role)
+    } else if (oldRole && oldPerms.size > 0) {
+      const newSet = new Set(r.permissions || [])
+      const same =
+        newSet.size === oldPerms.size &&
+        [...newSet].every(p => oldPerms.has(p))
+      if (!same) toast.info('Ваши права обновлены')
+    }
+  } catch {
+    setToken('')
+    user.value = null
+    permissions.value = new Set()
+  }
+}
   /**
    * Вход по логину и паролю.
    */
