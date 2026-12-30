@@ -12,14 +12,17 @@ const RESERVED = ['api', 'admin', 'uploads', 'assets', 'tovar', 'katalog', 'p', 
 
 function checkReserved(slug: string): void {
   if (RESERVED.includes(slug)) {
-    throw Object.assign(new Error('Этот адрес зарезервирован системой'), { status: 400 })
+    throw Object.assign(new Error('Этот адрес зарезервирован системой'), {
+      status: 400,
+      code: 'reserved_slug',
+    })
   }
 }
 
 const _publicGet = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const rows = await db.queryRows<Page>('SELECT * FROM pages WHERE slug=? AND active=1', [req.params.slug])
-    if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
+    if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
     res.json(rows[0])
   } catch (e) { next(e) }
 }
@@ -35,7 +38,7 @@ r.get('/', authenticate, requirePermission('pages.edit'), async (_req: Request, 
 r.post('/', authenticate, requirePermission('pages.edit'), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { title, content = '', slug, seo_title = '', seo_description = '', active = true, sort_order = 0 } = req.body || {}
-    if (!title || !String(title).trim()) { res.status(400).json({ error: 'Заголовок обязателен' }); return }
+    if (!title || !String(title).trim()) { res.status(400).json({ error: 'Заголовок обязателен', code: 'title_required' }); return }
     const s = await uniqueSlug('pages', slug || title)
     checkReserved(s)
     const cleanContent = sanitize(content)
@@ -53,7 +56,7 @@ r.put('/:id', authenticate, requirePermission('pages.edit'), async (req: Request
   try {
     const { title, content, slug, seo_title, seo_description, active, sort_order } = req.body || {}
     const rows = await db.queryRows<Page>('SELECT * FROM pages WHERE id=?', [req.params.id])
-    if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
+    if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
     const p = rows[0]
     let newSlug = p.slug
     if (slug && slug !== p.slug) {
@@ -79,7 +82,7 @@ r.delete('/:id', authenticate, requirePermission('pages.edit'), async (req: Requ
     const rows = await db.queryRows<{ id: string; title: string }>(
       'SELECT id, title FROM pages WHERE id=?', [req.params.id]
     )
-    if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
+    if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
     await db.queryExec('DELETE FROM pages WHERE id=?', [req.params.id])
     await logAction(req.user, 'Удаление страницы', rows[0].title || '#' + req.params.id, req.ip)
     res.json({ ok: true })
