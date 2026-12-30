@@ -184,7 +184,7 @@ app.get('/p/:slug', async (req: Request, res: Response, next: NextFunction): Pro
 // SPA-fallback: всё, что не /api/* — отдаём index.html
 app.get('*', (req: Request, res: Response): void => {
   if (req.path.startsWith('/api/')) {
-    res.status(404).json({ error: 'API endpoint not found' }); return
+    res.status(404).json({ error: 'API endpoint not found', code: 'api_not_found' }); return
   }
   renderWithMeta(res, 200, {})
 })
@@ -192,7 +192,7 @@ app.get('*', (req: Request, res: Response): void => {
 // Глобальный обработчик ошибок
 app.use((err: any, req: Request, res: Response, _next: NextFunction): void => {
   if (err.code === 'LIMIT_FILE_SIZE') {
-    res.status(413).json({ error: 'Файл слишком большой' }); return
+    res.status(413).json({ error: 'Файл слишком большой', code: 'file_too_large' }); return
   }
   const status = err.status || 500
   if (status >= 500) {
@@ -210,7 +210,11 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction): void => {
     }).catch(() => {})
   }
   console.error('ERR', err)
-  res.status(status).json({ error: err.message || 'Server error' })
+  const response: any = { error: err.message || 'Server error' }
+  if (typeof err.code === 'string' && /^[a-z][a-z0-9_]*$/.test(err.code)) {
+    response.code = err.code
+  }
+  res.status(status).json(response)
 })
 
 
