@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { PasswordPolicy } from '@/api/auth'
+import type { PasswordPolicy } from '@/types/models'
 import { settingsApi } from '@/api/settings'
 import { useSettingsStore } from '@/stores/settings'
 import { toast } from '@/composables/useToast'
