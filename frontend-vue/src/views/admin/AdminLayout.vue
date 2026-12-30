@@ -66,6 +66,12 @@ watch(allowedSections, (list) => {
   }
 }, { immediate: true })
 
+async function onPasswordChanged(): Promise<void> {
+  try {
+    await auth.init() // перезапрос /auth/verify — свяжет состояние с сервером
+  } catch (e) { console.error(e) }
+}
+  
 function logout(): void {
   auth.logout()
   toast.info('Выход выполнен')
@@ -144,10 +150,11 @@ async function returnToSelf(): Promise<void> {
       </div>
     </div>
 
-    <ChangePasswordModal
-      v-if="locked"
-      :open="locked"
-      @close="() => {}"
-    />
+<ChangePasswordModal
+  v-if="locked"
+  :open="true"
+  @close="onPasswordChanged"
+/>
+
   </div>
 </template>
