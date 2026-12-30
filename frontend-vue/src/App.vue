@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { RouterView } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import { fetchPublicBootstrap, fetchAdminBootstrap } from '@/api/bootstrap'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -28,6 +28,9 @@ const notices = useNoticesStore()
 const slides = useSlidesStore()
 const pages = usePagesStore()
 const cart = useCartStore()
+const route = useRoute()
+const isAdminRoute = computed(() => route.path.startsWith('/admin'))
+  
 
 onMounted(async () => {
   try {
@@ -71,18 +74,24 @@ function reloadPage(): void {
   </div>
 
   <template v-else>
-    <SiteTopbar />
-    <NoticeBar slot="topbar-bottom" />
-    <SiteHeader />
-    <SiteSubnav />
-    <NoticeBar slot="header-bottom" />
+    <template v-if="!isAdminRoute">
+      <SiteTopbar />
+      <NoticeBar slot="topbar-bottom" />
+      <SiteHeader />
+      <SiteSubnav />
+      <NoticeBar slot="header-bottom" />
+    </template>
+
 
     <main>
       <RouterView />
     </main>
 
-    <NoticeBar slot="footer-top" />
-    <SiteFooter />
+    <template v-if="!isAdminRoute">
+      <NoticeBar slot="footer-top" />
+      <SiteFooter />
+    </template>
+
     <CartDrawer />
     <ProductModal />
     <ToastHost />
