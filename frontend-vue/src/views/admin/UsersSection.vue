@@ -27,6 +27,7 @@ const auditOpen = ref(false)
 const auditUser = ref<User | null>(null)
 const auditItems = ref<any[]>([])
 const auditLoading = ref(false)  
+const tempPassword = ref<string | null>(null)
 
 async function refresh(): Promise<void> {
   try {
@@ -62,8 +63,8 @@ function openEdit(u: User): void {
 async function save(): Promise<void> {
   formError.value = ''
   if (!form.value.name?.trim()) { formError.value = 'Имя обязательно'; return }
-  if (!editing.value && (!form.value.login?.trim() || !form.value.password)) {
-    formError.value = 'Логин и пароль обязательны'; return
+  if (!editing.value && !form.value.login?.trim()) {
+    formError.value = 'Логин обязателен'; return
   }
   saving.value = true
   try {
@@ -77,11 +78,16 @@ async function save(): Promise<void> {
       await usersApi.update(editing.value.id, data)
     } else {
       data.login = form.value.login.trim().toLowerCase()
-      await usersApi.create(data)
+      const created = await usersApi.create(data) as { id: number; tempPassword?: string }
+      if (created?.tempPassword) {
+        tempPassword.value = created.tempPassword
+        toast.success('Пользователь создан — задайте временный пароль сотруднику', 15000)
+      }
     }
+
     modalOpen.value = false
     await refresh()
-    toast.success('Сохранено')
+    if (!tempPassword.value) toast.success('Сохранено')
    } catch (e: any) {
     if (Array.isArray(e?.errors) && e.errors.length) {
       formError.value = e?.message || 'Пароль не соответствует требованиям'
@@ -129,7 +135,16 @@ function closeAudit(): void {
   auditOpen.value = false
   auditUser.value = null
   auditItems.value = []
-}  
+} 
+
+async function copyTempPassword(): Promise<void> {
+  if (!tempPassword.value) return
+  try {
+    await navigator.clipboard.writeText(tempPassword.value)
+    toast.success('Пароль скопирован')
+  } catch { toast.error('Не удалось скопировать') }
+}
+ 
 </script>
 
 <template>
@@ -187,8 +202,8 @@ function closeAudit(): void {
               <input v-model="form.name" type="text" required />
             </label>
             <label class="form-field">
-              Пароль {{ editing ? '(пусто — без изменений)' : '*' }}
-              <input v-model="form.password" type="text" :placeholder="editing ? 'Без изменений' : 'Пароль'" />
+              Пароль {{ editing ? '(пусто — без изменений)' : '(пусто — сгенерируем временный)' }}
+              <input v-model="form.password" type="text" :placeholder="editing ? 'Без изменений' : 'Пароль или пусто'" />
               <span v-if="policy && !editing" class="sec-desc">
                 От {{ policy.minLength }} до {{ policy.maxLength }} символов,
                 {{ [
@@ -269,6 +284,23 @@ function closeAudit(): void {
 
         <div class="modal-actions">
           <button class="btn-admin-primary" @click="closeAudit">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модалка временного пароля -->
+    <div v-if="tempPassword" class="admin-modal-overlay open" @click.self="tempPassword = null">
+      <div class="admin-modal" style="max-width:440px;">
+        <h3>Временный пароль</h3>
+        <p class="sec-desc" style="margin-bottom:12px;">
+          Передайте его сотруднику. При первом входе система потребует сменить пароль.
+        </p>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <code style="flex:1;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;letter-spacing:1px;user-select:all;">{{ tempPassword }}</code>
+          <button class="btn-admin-outline" @click="copyTempPassword">Копировать</button>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-admin-primary" @click="tempPassword = null">Готово</button>
         </div>
       </div>
     </div>
