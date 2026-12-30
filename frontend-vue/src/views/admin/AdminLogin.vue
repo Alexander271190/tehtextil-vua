@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
 import { useSettingsStore } from '@/stores/settings'
+import ChangePasswordModal from '@/components/admin/ChangePasswordModal.vue'
 
 const auth = useAuthStore()
 const settings = useSettingsStore()
@@ -10,6 +11,7 @@ const login = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+const showPasswordChange = ref(false)
 
 async function submit(): Promise<void> {
   error.value = ''
@@ -20,13 +22,23 @@ async function submit(): Promise<void> {
   loading.value = true
   try {
     await auth.login(login.value.trim().toLowerCase(), password.value)
-    toast.success('Добро пожаловать, ' + (auth.user?.name || ''))
+    if (auth.isPasswordChangeRequired) {
+      password.value = ''
+      showPasswordChange.value = true
+    } else {
+      toast.success('Добро пожаловать, ' + (auth.user?.name || ''))
+    }
   } catch (e: any) {
     error.value = e?.message || 'Ошибка входа'
   } finally {
     loading.value = false
   }
 }
+function onPasswordChanged(): void {
+  showPasswordChange.value = false
+  toast.success('Добро пожаловать, ' + (auth.user?.name || ''))
+}
+
 </script>
 
 <template>
@@ -63,6 +75,8 @@ async function submit(): Promise<void> {
           </button>
         </div>
       </form>
+
+      <ChangePasswordModal :open="showPasswordChange" @close="onPasswordChanged" />
     </div>
   </div>
 </template>
