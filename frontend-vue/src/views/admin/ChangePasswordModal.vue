@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { authApi, type PasswordPolicy } from '@/api/auth'
+import { computed, ref } from 'vue'
+import { authApi } from '@/api/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { toast } from '@/composables/useToast'
 
 const props = defineProps<{ open: boolean }>()
@@ -12,12 +13,28 @@ const repeat = ref('')
 const saving = ref(false)
 const formError = ref('')
 const formErrors = ref<string[]>([])
-const policy = ref<PasswordPolicy | null>(null)
+const settings = useSettingsStore()
+const pol = computed(() => settings.passwordPolicy)
 
-onMounted(async () => {
-  try { policy.value = (await authApi.getPasswordPolicy()) as unknown as PasswordPolicy }
-  catch { /* подсказка просто не появится */ }
+interface Requirement { label: string; done: boolean }
+
+const requirements = computed<Requirement[]>(() => {
+  const p = pol.value
+  const pwd = newPassword.value
+  if (!p) return []
+  const list: Requirement[] = [
+    { label: `от ${p.minLength} до ${p.maxLength} символов`,
+      done: pwd.length >= p.minLength && pwd.length <= p.maxLength },
+    { label: 'без пробелов', done: !p.forbidSpaces || !/\s/.test(pwd) },
+    { label: 'строчные буквы', done: !p.requireLower || /[a-zа-яё]/.test(pwd) },
+    { label: 'заглавные буквы', done: !p.requireUpper || /[A-ZА-ЯЁ]/.test(pwd) },
+    { label: 'цифры', done: !p.requireDigit || /\d/.test(pwd) },
+    { label: 'спецсимволы', done: !p.requireSpecial || /[^\p{L}\p{N}\s]/u.test(pwd) },
+  ]
+  return list.filter(r => p.forbidSpaces || r.label !== 'без пробелов')
 })
+
+const allMet = computed(() => requirements.value.every(r => r.done))
 
 function reset(): void {
   oldPassword.value = ''
@@ -37,6 +54,7 @@ async function save(): Promise<void> {
   formErrors.value = []
   if (!oldPassword.value || !newPassword.value) { formError.value = 'Заполните оба поля'; return }
   if (newPassword.value !== repeat.value) { formError.value = 'Пароли не совпадают'; return }
+  if (!allMet.value) { formError.value = 'Пароль не соответствует требованиям'; return }
   saving.value = true
   try {
     await authApi.changePassword(oldPassword.value, newPassword.value)
@@ -66,23 +84,21 @@ async function save(): Promise<void> {
       <form @submit.prevent="save">
         <div class="form-grid">
           <label class="form-field full">Текущий пароль
-            <input v-model="oldPassword" type="text" />
+           <input v-model="oldPassword" type="password" autocomplete="current-password" />
           </label>
           <label class="form-field">Новый пароль
-            <input v-model="newPassword" type="text" />
-            <span v-if="policy" class="sec-desc">
-              От {{ policy.minLength }} до {{ policy.maxLength }} символов,
-              {{ [
-                policy.requireLower ? 'строчные' : null,
-                policy.requireUpper ? 'заглавные' : null,
-                policy.requireDigit ? 'цифры' : null,
-                policy.requireSpecial ? 'спецсимволы' : null,
-                policy.forbidSpaces ? 'без пробелов' : null,
-              ].filter(Boolean).join(', ') }}
-            </span>
+            <input v-model="newPassword" type="password" autocomplete="new-password" />
+         <span v-if="requirements.length" class="sec-desc" style="display:flex;flex-direction:column;gap:2px;">
+           <span v-for="(r, i) in requirements" :key="i"
+                :style="r.done ? 'color:var(--green-700,green)' : ''">
+            {{ r.done ? '✓' : '•' }} {{ r.label }}
+         </span>
+      </span>
+
+
           </label>
           <label class="form-field">Повторите новый пароль
-            <input v-model="repeat" type="text" />
+            <input v-model="repeat" type="password" autocomplete="new-password" />
           </label>
         </div>
 
@@ -95,7 +111,7 @@ async function save(): Promise<void> {
 
         <div class="modal-actions">
           <button type="button" class="btn-admin-outline" @click="close">Отмена</button>
-          <button type="submit" class="btn-admin-primary" :disabled="saving">
+          <button type="submit" class="btn-admin-primary" :disabled="saving || !allMet">
             {{ saving ? 'Сохранение…' : 'Сохранить' }}
           </button>
         </div>
