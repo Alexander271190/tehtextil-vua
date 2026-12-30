@@ -6,6 +6,7 @@ export interface User {
   role_id: number | null
   active: number
   token_version: number
+  must_change_password?: number
   email?: string | null
   last_login?: string | null
   last_ip?: string | null
