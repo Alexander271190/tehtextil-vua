@@ -21,6 +21,7 @@ import RolesSection from './RolesSection.vue'
 import UsersSection from './UsersSection.vue'
 import BackupSection from './BackupSection.vue'
 import LogsSection from './LogsSection.vue'
+import ChangePasswordModal from './ChangePasswordModal.vue'
 
 const auth = useAuthStore()
 const settings = useSettingsStore()
@@ -31,6 +32,10 @@ const activeId = ref<string>('products')
 const allowedSections = computed<AdminSection[]>(() => {
   return ADMIN_SECTIONS.filter(s => !s.perm || auth.can(s.perm))
 })
+
+/** Пока не сменён временный пароль — админка заблокирована */
+const locked = computed(() => auth.isPasswordChangeRequired)
+
 
 /** Компонент для текущей секции */
 const sectionComponents: Record<string, any> = {
@@ -100,16 +105,32 @@ function logout(): void {
             v-for="s in allowedSections"
             :key="s.id"
             :class="{ active: s.id === activeId }"
-            @click="activeId = s.id"
+            :disabled="locked"
+            @click="!locked && (activeId = s.id)"
           >
-            <span>{{ s.icon }}</span> {{ s.label }}
+           <span>{{ s.icon }}</span> {{ s.label }}
           </button>
         </nav>
 
-        <section class="admin-content">
-          <component v-if="activeComponent" :is="activeComponent" />
+        <section class="admin-content" v-if="!locked">
+       <component v-if="activeComponent" :is="activeComponent" />
         </section>
+                <section class="admin-content" v-else>
+          <div style="max-width:480px;margin:48px auto;text-align:center;">
+            <h2 style="margin-bottom:12px;">Требуется смена пароля</h2>
+            <p style="opacity:.75;">
+              Войдите с временным паролем и задайте новый — до этого разделы панели недоступны.
+            </p>
+          </div>
+        </section>
+
       </div>
     </div>
+
+    <ChangePasswordModal
+      v-if="locked"
+      :open="locked"
+      @close="() => {}"
+    />
   </div>
 </template>
