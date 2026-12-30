@@ -16,6 +16,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   // --- Getters ---
   const isAuthenticated = computed(() => !!user.value)
+  const isPasswordChangeRequired = computed(() => user.value?.must_change_password === 1)
 
   /**
    * Проверка права: superadmin имеет все права.
@@ -60,6 +61,7 @@ export const useAuthStore = defineStore('auth', () => {
       role: r.user.role,
       role_id: null,
       active: 1,
+      must_change_password: r.user.must_change_password ?? 0,
     }
     permissions.value = new Set(r.permissions || [])
   }
@@ -78,6 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
     await http.post('/auth/change-password', { oldPassword, newPassword })
+    if (user.value) user.value.must_change_password = 0
   }
 
   return {
@@ -87,6 +90,7 @@ export const useAuthStore = defineStore('auth', () => {
     // getters
     isAuthenticated,
     isSuperadmin,
+    isPasswordChangeRequired,
     can,
     // actions
     init,
