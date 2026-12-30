@@ -12,11 +12,13 @@ import type {
   DeliverySettings,
   GeneralSettings,
   HomeSection,
+  PasswordPolicy,
   Settings,
   SliderSettings,
   TechSettings,
   VisibilitySettings,
 } from '@/types/models'
+
 
 export const useSettingsStore = defineStore('settings', () => {
   // --- State: сырые секции ---
@@ -44,6 +46,25 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   // --- Геттеры ---
+  /** Парольная политика из tech-секций (с дефолтами, если поля не заданы). */
+  const passwordPolicy = computed<PasswordPolicy>(() => {
+    const t = tech.value as TechSettings & Record<string, unknown>
+    const toInt = (v: unknown, d: number): number => {
+      const n = Number(v)
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : d
+    }
+    const toBool = (v: unknown, d: boolean): boolean =>
+      v === undefined || v === null || v === '' ? d : v === true || v === 'true' || v === 1
+    return {
+      minLength: toInt(t.passwordMinLength, 8),
+      maxLength: toInt(t.passwordMaxLength, 64),
+      requireLower: toBool(t.passwordRequireLower, true),
+      requireUpper: toBool(t.passwordRequireUpper, true),
+      requireDigit: toBool(t.passwordRequireDigit, true),
+      requireSpecial: toBool(t.passwordRequireSpecial, true),
+      forbidSpaces: toBool(t.passwordForbidSpaces, true),
+    }
+  })
 
   /** Включён ли maintenance mode. */
   const isMaintenance = computed<boolean>(() => !!tech.value.maintenanceMode)
@@ -163,7 +184,7 @@ export const useSettingsStore = defineStore('settings', () => {
     // state (refs)
     general, content, delivery, colors, visibility, slider, cardSettings, tech, homeSections,
     // getters
-    isMaintenance, ordersEnabled, showRecommended, recommendedTitle, recommendedCount,
+    isMaintenance, ordersEnabled, showRecommended, recommendedTitle, recommendedCount, passwordPolicy,
     isVisible, homeSectionVisible,
     // actions
     load, applyTheme, applyCardSettings, applyTechSettings,
