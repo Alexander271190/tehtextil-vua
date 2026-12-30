@@ -309,6 +309,17 @@ export interface TechSettings {
   seo?: SeoSettings
 }
 
+export interface PasswordPolicy {
+  minLength: number
+  maxLength: number
+  requireLower: boolean
+  requireUpper: boolean
+  requireDigit: boolean
+  requireSpecial: boolean
+  forbidSpaces: boolean
+}
+
+
 export interface HomeSection {
   id: string
   visible: boolean
