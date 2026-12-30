@@ -295,6 +295,17 @@ export interface TechSettings {
   uploadMaxMb?: number
   rateLimitLoginAttempts?: number
   maintenanceWhitelistIPs?: string[]
+  // Парольная политика
+  passwordMinLength?: number
+  passwordMaxLength?: number
+  passwordRequireLower?: boolean
+  passwordRequireUpper?: boolean
+  passwordRequireDigit?: boolean
+  passwordRequireSpecial?: boolean
+  passwordForbidSpaces?: boolean
+  // Сессии и имперсонация
+  impersonationMode?: 'off' | 'admin' | 'all_admins'
+  idleTimeoutMinutes?: number
   seo?: SeoSettings
 }
 
