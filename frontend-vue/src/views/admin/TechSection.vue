@@ -29,6 +29,18 @@ const form = ref({
   passwordForbidSpaces: t.value.passwordForbidSpaces !== false,
   impersonationMode: t.value.impersonationMode || 'admin',
   idleTimeoutMinutes: t.value.idleTimeoutMinutes ?? 30,
+ smtp: {
+    host: t.value.smtp?.host || '',
+    port: t.value.smtp?.port ?? 587,
+    user: t.value.smtp?.user || '',
+    pass: t.value.smtp?.pass || '',
+    from: t.value.smtp?.from || '',
+    to:   t.value.smtp?.to   || '',
+  },
+ telegram: {
+    token: t.value.telegram?.token || '',
+    chatId: t.value.telegram?.chatId || '',
+  },
 })
 
 const saving = ref(false)
@@ -66,7 +78,18 @@ async function save(): Promise<void> {
       impersonationMode: ['off', 'admin', 'all_admins'].includes(form.value.impersonationMode)
         ? form.value.impersonationMode : 'admin',
       idleTimeoutMinutes: Math.max(1, Math.min(1440, Number(form.value.idleTimeoutMinutes) || 30)),
-
+      smtp: {
+        host: form.value.smtp.host.trim(),
+        port: Math.max(1, Math.min(65535, Number(form.value.smtp.port) || 587)),
+        user: form.value.smtp.user.trim(),
+        pass: form.value.smtp.pass,
+        from: form.value.smtp.from.trim(),
+        to:   form.value.smtp.to.trim(),
+      },
+      telegram: {
+        token: form.value.telegram.token.trim(),
+        chatId: form.value.telegram.chatId.trim(),
+      },
      }
     await settingsApi.update({ tech })
     settings.tech = tech as any
@@ -188,6 +211,42 @@ async function save(): Promise<void> {
           </label>
           <label class="form-field full">Текст для посетителей
             <textarea v-model="form.maintenanceText"></textarea>
+          </label>
+        </div>
+      </div>
+
+            <div class="admin-card">
+        <h3>Почта (SMTP)</h3>
+        <div class="form-grid">
+          <label class="form-field">Хост
+            <input v-model="form.smtp.host" type="text" />
+          </label>
+          <label class="form-field">Порт
+            <input v-model.number="form.smtp.port" type="number" min="1" max="65535" />
+          </label>
+          <label class="form-field">Логин
+            <input v-model="form.smtp.user" type="text" />
+          </label>
+          <label class="form-field">Пароль
+            <input v-model="form.smtp.pass" type="password" autocomplete="new-password" />
+          </label>
+          <label class="form-field">От кого (From)
+            <input v-model="form.smtp.from" type="text" placeholder="noreply@tehtextil.ru" />
+          </label>
+          <label class="form-field">Кому (To)
+            <input v-model="form.smtp.to" type="text" placeholder="zakaz@tehtextil.ru" />
+          </label>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h3>Telegram</h3>
+        <div class="form-grid">
+          <label class="form-field">Токен бота
+            <input v-model="form.telegram.token" type="text" placeholder="123456:ABC-DEF..." />
+          </label>
+          <label class="form-field">Chat ID
+            <input v-model="form.telegram.chatId" type="text" placeholder="-1001234567890" />
           </label>
         </div>
       </div>
