@@ -80,7 +80,7 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
 
   const h = await bcrypt.hash(finalPassword, 10)
   const ins = await db.queryExec(
-    'INSERT INTO users (login,password_hash,name,role,role_id,email,active,must_change_password) VALUES (?,?,?,?,?,?,?,?)',
+    'INSERT INTO users (login,password_hash,name,role,role_id,email,active,must_change_password,password_changed_at) VALUES (?,?,?,?,?,?,?,?,NOW())',
     [loginN, h, String(name).trim(), roleRow.slug, roleRow.id,
      email ? String(email).trim() : null, active ? 1 : 0, mustChange]
   )
@@ -138,9 +138,11 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
 
   await db.queryExec(
     `UPDATE users SET name=?, role=?, role_id=?, email=?, active=?,
-       password_hash=COALESCE(?, password_hash), must_change_password=? WHERE id=?`,
+       password_hash=COALESCE(?, password_hash),
+       password_changed_at=IF(? IS NULL, password_changed_at, NOW()),
+       must_change_password=? WHERE id=?`,
     [name || u.name, finalRoleSlug, finalRoleId, finalEmail,
-     willBeActive ? 1 : 0, ph,
+     willBeActive ? 1 : 0, ph, ph,
      ph !== null ? 0 : (u.must_change_password || 0), u.id]
   )
   await logAction(req.user, 'Изменение пользователя', u.login, req.ip)
@@ -183,7 +185,7 @@ r.post('/:id/reset-password', async (req: Request, res: Response): Promise<void>
   const temp = generateTempPassword(len)
   const h = await bcrypt.hash(temp, 10)
   await db.queryExec(
-    'UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?',
+    'UPDATE users SET password_hash=?, password_changed_at=NOW(), must_change_password=1 WHERE id=?',
     [h, u.id]
   )
   await db.queryExec('UPDATE users SET token_version = token_version + 1 WHERE id=?', [u.id])
