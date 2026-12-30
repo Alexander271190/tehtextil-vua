@@ -42,6 +42,7 @@ function openCreate(): void {
   editing.value = null
   formError.value = ''
   formErrors.value = []
+  tempPassword.value = null
   form.value = {
     login: '', name: '', password: '',
     role: 'admin', active: true,
@@ -49,16 +50,19 @@ function openCreate(): void {
   modalOpen.value = true
 }
 
+
 function openEdit(u: User): void {
   editing.value = u
   formError.value = ''
   formErrors.value = []
+  tempPassword.value = null
   form.value = {
     login: u.login, name: u.name, password: '',
     role: u.role, active: !!u.active,
   }
   modalOpen.value = true
 }
+
 
 async function save(): Promise<void> {
   formError.value = ''
@@ -81,7 +85,7 @@ async function save(): Promise<void> {
       const created = await usersApi.create(data) as { id: number; tempPassword?: string }
       if (created?.tempPassword) {
         tempPassword.value = created.tempPassword
-        toast.success('Пользователь создан — задайте временный пароль сотруднику', 15000)
+        toast.success('Пользователь создан — временный пароль в окне ниже', 15000)
       }
     }
 
