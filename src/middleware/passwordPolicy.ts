@@ -40,18 +40,21 @@ export async function getPasswordPolicy(): Promise<PasswordPolicy> {
   if (cache && cache.expires > Date.now()) return cache.policy
   const policy: PasswordPolicy = { ...DEFAULT_POLICY }
   try {
-    const rows = await db.queryRows<{ skey: string; value: unknown }>(
-      'SELECT skey, value FROM settings WHERE skey LIKE ?',
-      ['tech.password%']
+    const rows = await db.queryRows<{ setting_value: string | null }>(
+      'SELECT setting_value FROM settings WHERE setting_key=?',
+      ['tech']
     )
-    const map = new Map(rows.map(r => [r.skey, r.value]))
-    policy.minLength = toInt(map.get('tech.passwordMinLength'), DEFAULT_POLICY.minLength)
-    policy.maxLength = toInt(map.get('tech.passwordMaxLength'), DEFAULT_POLICY.maxLength)
-    policy.requireLower = toBool(map.get('tech.passwordRequireLower'), DEFAULT_POLICY.requireLower)
-    policy.requireUpper = toBool(map.get('tech.passwordRequireUpper'), DEFAULT_POLICY.requireUpper)
-    policy.requireDigit = toBool(map.get('tech.passwordRequireDigit'), DEFAULT_POLICY.requireDigit)
-    policy.requireSpecial = toBool(map.get('tech.passwordRequireSpecial'), DEFAULT_POLICY.requireSpecial)
-    policy.forbidSpaces = toBool(map.get('tech.passwordForbidSpaces'), DEFAULT_POLICY.forbidSpaces)
+    if (rows[0]?.setting_value) {
+      const tech = JSON.parse(rows[0].setting_value) as Record<string, unknown>
+      policy.minLength = toInt(tech.passwordMinLength, DEFAULT_POLICY.minLength)
+      policy.maxLength = toInt(tech.passwordMaxLength, DEFAULT_POLICY.maxLength)
+      policy.requireLower = toBool(tech.passwordRequireLower, DEFAULT_POLICY.requireLower)
+      policy.requireUpper = toBool(tech.passwordRequireUpper, DEFAULT_POLICY.requireUpper)
+      policy.requireDigit = toBool(tech.passwordRequireDigit, DEFAULT_POLICY.requireDigit)
+      policy.requireSpecial = toBool(tech.passwordRequireSpecial, DEFAULT_POLICY.requireSpecial)
+      policy.forbidSpaces = toBool(tech.passwordForbidSpaces, DEFAULT_POLICY.forbidSpaces)
+    }
+
     if (policy.minLength < 4) policy.minLength = 4
     if (policy.maxLength <= policy.minLength) policy.maxLength = policy.minLength + 56
   } catch {
