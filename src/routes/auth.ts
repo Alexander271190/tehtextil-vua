@@ -90,16 +90,30 @@ r.post('/change-password', authenticate, async (req: Request, res: Response): Pr
   if (!(await bcrypt.compare(oldPassword || '', rows[0].password_hash))) {
     res.status(400).json({ error: 'Старый пароль неверный' }); return
   }
-  const h = await bcrypt.hash(newPassword, 10)
+   const h = await bcrypt.hash(newPassword, 10)
   await db.queryExec(
-    'UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?',
+    'UPDATE users SET password_hash=?, password_changed_at=NOW(), must_change_password=0 WHERE id=?',
     [h, req.user!.id]
   )
 
   await logAction(req.user, 'Смена пароля', req.user!.login, req.ip)
-  res.json({ ok: true })
-})
 
+  // Ротация токена: старый стал невалидным (iat < password_changed_at),
+  // выдаём новый, чтобы пользователя не выкинуло из сессии
+  const updated = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.user!.id])
+  const token = signToken(updated[0])
+  res.json({
+    ok: true,
+    token,
+    user: {
+      id: updated[0].id,
+      login: updated[0].login,
+      name: updated[0].name,
+      role: updated[0].role,
+      must_change_password: 0,
+    },
+  })
+})
 r.get('/password-policy', async (_req: Request, res: Response): Promise<void> => {
   res.json(await getPasswordPolicy())
 })
