@@ -11,6 +11,7 @@ export interface User {
   last_login?: string | null
   last_ip?: string | null
   created_at?: string
+  password_changed_at?: string | null
 }
 
 export interface Category {
