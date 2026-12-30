@@ -5,7 +5,8 @@ import { rolesApi } from '@/api/roles'
 import { toast } from '@/composables/useToast'
 import type { Role, User } from '@/types/models'
 import { formatDate } from '@/utils/format'
-import { authApi, type PasswordPolicy } from '@/api/auth'
+import { authApi } from '@/api/auth'
+import type { PasswordPolicy } from '@/types/models'
 import { useAuthStore } from '@/stores/auth'
   
 const items = ref<User[]>([])
