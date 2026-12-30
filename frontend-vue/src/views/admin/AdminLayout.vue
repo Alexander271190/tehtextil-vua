@@ -70,6 +70,13 @@ function logout(): void {
   auth.logout()
   toast.info('Выход выполнен')
 }
+async function returnToSelf(): Promise<void> {
+  try {
+    await auth.stopImpersonate()
+    window.location.href = '/admin'
+  } catch (e: any) { console.error(e) }
+}
+
 </script>
 
 <template>
@@ -78,6 +85,16 @@ function logout(): void {
 
   <!-- Авторизован → админка -->
   <div v-else class="admin-overlay open">
+    <!-- Баннер активной имперсонации -->
+    <div v-if="auth.isImpersonating"
+         style="display:flex;align-items:center;gap:12px;padding:10px 16px;background:#fff3cd;border-bottom:1px solid #f0d896;font-size:13px;">
+      <span>Работаете как <strong>{{ auth.user?.name }}</strong> ({{ auth.user?.login }})</span>
+      <button @click="returnToSelf"
+              style="cursor:pointer;border:none;background:none;text-decoration:underline;color:#856404;">
+        Вернуться
+      </button>
+    </div>
+
     <div class="admin-shell">
       <header class="admin-topbar">
         <div class="admin-brand">
