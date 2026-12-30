@@ -443,3 +443,37 @@
 .ql-editor.ql-blank::before { color: var(--text-muted); font-style: normal; }
 .ql-snow .ql-stroke { stroke: var(--text-main); }
 .ql-snow .ql-fill { fill: var(--text-main); }
+
+/* Вкладки секций админки */
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-tab {
+  padding: 8px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.admin-tab:hover {
+  background: var(--green-50);
+  color: var(--green-900);
+  border-color: var(--green-700);
+}
+
+.admin-tab.active {
+  background: var(--green-700);
+  border-color: var(--green-700);
+  color: #fff;
+  font-weight: 600;
+}
+
+
