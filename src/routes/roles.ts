@@ -30,9 +30,9 @@ r.get('/', requirePermission('users.manage'), async (_req: Request, res: Respons
 
 r.post('/', requirePermission('users.manage'), async (req: Request, res: Response): Promise<void> => {
   const { slug, name } = req.body || {}
-  if (!slug || !name) { res.status(400).json({ error: 'slug и name обязательны' }); return }
+  if (!slug || !name) { res.status(400).json({ error: 'slug и name обязательны', code: 'slug_name_required' }); return }
   const exists = await db.queryRows<{ '1': number }>('SELECT 1 FROM roles WHERE slug=?', [slug])
-  if (exists.length) { res.status(409).json({ error: 'Роль уже существует' }); return }
+  if (exists.length) { res.status(409).json({ error: 'Роль уже существует', code: 'duplicate_role' }); return }
   const ins = await db.queryExec('INSERT INTO roles (slug,name,is_system) VALUES (?,?,0)', [slug, name])
   await logAction(req.user, 'Создание роли', slug, req.ip)
   res.json({ id: ins.insertId })
@@ -41,7 +41,7 @@ r.post('/', requirePermission('users.manage'), async (req: Request, res: Respons
 r.put('/:id', requirePermission('users.manage'), async (req: Request, res: Response): Promise<void> => {
   const { name, sort_order } = req.body || {}
   const rows = await db.queryRows<Role>('SELECT * FROM roles WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
   await db.queryExec(
     'UPDATE roles SET name=?, sort_order=? WHERE id=?',
     [name || rows[0].name, sort_order ?? rows[0].sort_order, req.params.id]
@@ -52,10 +52,10 @@ r.put('/:id', requirePermission('users.manage'), async (req: Request, res: Respo
 
 r.delete('/:id', requirePermission('users.manage'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<Role>('SELECT * FROM roles WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
-  if (rows[0].is_system) { res.status(400).json({ error: 'Системную роль удалить нельзя' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
+  if (rows[0].is_system) { res.status(400).json({ error: 'Системную роль удалить нельзя', code: 'system_role' }); return }
   const [used] = await db.queryRows<{ c: number }>('SELECT COUNT(*) c FROM users WHERE role_id=?', [req.params.id])
-  if (Number(used.c) > 0) { res.status(409).json({ error: 'Роль используется пользователями' }); return }
+  if (Number(used.c) > 0) { res.status(409).json({ error: 'Роль используется пользователями', code: 'role_in_use' }); return }
   await db.queryExec('DELETE FROM roles WHERE id=?', [req.params.id])
   await logAction(req.user, 'Удаление роли', rows[0].slug, req.ip)
   res.json({ ok: true })
@@ -66,9 +66,9 @@ r.put('/:id/permissions', requirePermission('users.manage'), async (req: Request
   const keys: string[] = (Array.isArray(req.body?.permissions) ? req.body.permissions : [])
     .filter((k: any) => validKeys.has(k))
   const rows = await db.queryRows<Role>('SELECT * FROM roles WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
   if (rows[0].slug === 'superadmin') {
-    res.status(400).json({ error: 'У суперадмина всегда все права' }); return
+   res.status(400).json({ error: 'У суперадмина всегда все права', code: 'superadmin_immutable' }); return
   }
   await db.queryExec('DELETE FROM role_permissions WHERE role_id=?', [req.params.id])
   for (const k of keys) {
