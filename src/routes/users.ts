@@ -169,6 +169,28 @@ r.post('/:id/force-logout', async (req: Request, res: Response): Promise<void> =
   res.json({ ok: true })
 })
 
+r.post('/:id/reset-password', async (req: Request, res: Response): Promise<void> => {
+  const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.id])
+  if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
+  const u = rows[0]
+
+  if (u.id === req.user!.id) {
+    res.status(400).json({ error: 'Свой пароль меняйте через «Сменить пароль»' }); return
+  }
+
+  const policy = await getPasswordPolicy()
+  const len = Math.min(Math.max(12, policy.minLength), policy.maxLength)
+  const temp = generateTempPassword(len)
+  const h = await bcrypt.hash(temp, 10)
+  await db.queryExec(
+    'UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?',
+    [h, u.id]
+  )
+  await db.queryExec('UPDATE users SET token_version = token_version + 1 WHERE id=?', [u.id])
+  await logAction(req.user, 'Сброс пароля (временный)', u.login, req.ip)
+  res.json({ tempPassword: temp })
+})
+
 r.get('/:id/audit', async (req: Request, res: Response): Promise<void> => {
   const lim = Math.min(200, Number(req.query.limit) || 50)
   res.json(await db.queryRows(
