@@ -3,6 +3,7 @@ import * as db from '../db'
 import { authenticate } from '../middleware/auth'
 import { getAllSettings, invalidateSettingsCache } from '../utils/settings-cache'
 import { logAction } from '../utils/audit'
+import { invalidatePasswordPolicyCache } from '../middleware/passwordPolicy'
 
 const r = Router()
 
@@ -47,7 +48,9 @@ r.put('/', authenticate, async (req: Request, res: Response): Promise<void> => {
     updated.push(k)
   }
   invalidateSettingsCache()
+  if (updated.includes('tech')) invalidatePasswordPolicyCache()
   await logAction(req.user, 'Изменение настроек', updated.join(', '), req.ip)
+
   res.json({ ok: true, updated })
 })
 
