@@ -5,6 +5,7 @@ import { rolesApi } from '@/api/roles'
 import { toast } from '@/composables/useToast'
 import type { Role, User } from '@/types/models'
 import { formatDate } from '@/utils/format'
+import { authApi, type PasswordPolicy } from '@/api/auth'
   
 const items = ref<User[]>([])
 const roles = ref<Role[]>([])
@@ -13,6 +14,13 @@ const editing = ref<User | null>(null)
 const form = ref<Record<string, any>>({})
 const saving = ref(false)
 const formError = ref('')
+const formErrors = ref<string[]>([])
+const policy = ref<PasswordPolicy | null>(null)
+
+onMounted(async () => {
+  try { policy.value = (await authApi.getPasswordPolicy()) as unknown as PasswordPolicy }
+  catch { /* подсказка просто не появится */ }
+})
 
 // === История действий ===
 const auditOpen = ref(false)
@@ -32,6 +40,7 @@ onMounted(refresh)
 function openCreate(): void {
   editing.value = null
   formError.value = ''
+  formErrors.value = []
   form.value = {
     login: '', name: '', password: '',
     role: 'admin', active: true,
@@ -42,6 +51,7 @@ function openCreate(): void {
 function openEdit(u: User): void {
   editing.value = u
   formError.value = ''
+  formErrors.value = []
   form.value = {
     login: u.login, name: u.name, password: '',
     role: u.role, active: !!u.active,
@@ -72,7 +82,15 @@ async function save(): Promise<void> {
     modalOpen.value = false
     await refresh()
     toast.success('Сохранено')
-  } catch (e: any) { formError.value = e?.message || 'Ошибка' }
+   } catch (e: any) {
+    if (Array.isArray(e?.errors) && e.errors.length) {
+      formError.value = e?.message || 'Пароль не соответствует требованиям'
+      formErrors.value = e.errors
+    } else {
+      formError.value = e?.message || 'Ошибка'
+    }
+  }
+
   finally { saving.value = false }
 }
 
@@ -171,7 +189,18 @@ function closeAudit(): void {
             <label class="form-field">
               Пароль {{ editing ? '(пусто — без изменений)' : '*' }}
               <input v-model="form.password" type="text" :placeholder="editing ? 'Без изменений' : 'Пароль'" />
+              <span v-if="policy && !editing" class="sec-desc">
+                От {{ policy.minLength }} до {{ policy.maxLength }} символов,
+                {{ [
+                  policy.requireLower ? 'строчные' : null,
+                  policy.requireUpper ? 'заглавные' : null,
+                  policy.requireDigit ? 'цифры' : null,
+                  policy.requireSpecial ? 'спецсимволы' : null,
+                  policy.forbidSpaces ? 'без пробелов' : null,
+                ].filter(Boolean).join(', ') }}
+              </span>
             </label>
+
             <label class="form-field">Роль
               <select v-model="form.role">
                 <option v-for="r in roles" :key="r.slug" :value="r.slug">{{ r.name }}</option>
@@ -183,7 +212,13 @@ function closeAudit(): void {
             </label>
           </div>
 
-          <div v-if="formError" class="form-error">{{ formError }}</div>
+          <div v-if="formError" class="form-error">
+            {{ formError }}
+            <ul v-if="formErrors.length" style="margin:4px 0 0;padding-left:18px;">
+              <li v-for="(err, i) in formErrors" :key="i">{{ err }}</li>
+            </ul>
+          </div>
+
 
           <div class="modal-actions">
             <button type="button" class="btn-admin-outline" @click="modalOpen = false">Отмена</button>
