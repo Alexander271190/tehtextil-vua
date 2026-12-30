@@ -10,6 +10,14 @@ import type { User } from '../types'
 
 const r = Router()
 
+// Режим имперсонации из tech-настроек
+async function getImpersonationMode(): Promise<string> {
+  const rows = await db.queryRows<{ value: string }>('SELECT value FROM settings WHERE `key`=?', ['tech'])
+  if (!rows.length) return 'admin'
+  const tech = typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value
+  return String(tech?.impersonationMode || 'admin')
+}
+
 r.post('/login', loginRateLimit, async (req: Request, res: Response): Promise<void> => {
   const { login, password } = req.body || {}
   if (!login || !password) { res.status(400).json({ error: 'Логин и пароль обязательны' }); return }
@@ -86,5 +94,45 @@ r.post('/change-password', authenticate, async (req: Request, res: Response): Pr
 r.get('/password-policy', async (_req: Request, res: Response): Promise<void> => {
   res.json(await getPasswordPolicy())
 })
+
+// POST /api/auth/impersonate/:userId — войти от имени другого пользователя
+r.post('/impersonate/:userId', authenticate, async (req: Request, res: Response): Promise<void> => {
+  const actor = req.user!
+  const mode = await getImpersonationMode()
+  if (mode === 'off') { res.status(403).json({ error: 'Имперсонация отключена' }); return }
+
+  const isSuper = actor.role === 'superadmin'
+  if (!isSuper && (mode === 'admin' || actor.role !== 'admin')) {
+    res.status(403).json({ error: 'Недостаточно прав' }); return
+  }
+
+  const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.userId])
+  if (!rows.length) { res.status(404).json({ error: 'Пользователь не найден' }); return }
+  const target = rows[0]
+
+  if (target.role === 'superadmin') { res.status(400).json({ error: 'Имперсонация суперадмина запрещена' }); return }
+  if (!target.active) { res.status(400).json({ error: 'Пользователь отключён' }); return }
+
+  const token = signToken(target, { impersonatedBy: actor.id, impersonatedByName: actor.name })
+  await logAction(actor, 'Имперсонация', `${actor.login} → ${target.login}`, req.ip)
+  res.json({
+    token,
+    user: { id: target.id, login: target.login, name: target.name, role: target.role, email: target.email },
+  })
+})
+
+// POST /api/auth/stop-impersonate — вернуться к своему аккаунту
+r.post('/stop-impersonate', authenticate, async (req: Request, res: Response): Promise<void> => {
+  if (!req.impersonatedBy) { res.status(400).json({ error: 'Активной имперсонации нет' }); return }
+  const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.impersonatedBy])
+  if (!rows.length || !rows[0].active) {
+    res.status(403).json({ error: 'Исходный аккаунт недоступен' }); return
+  }
+  const orig = rows[0]
+  const token = signToken(orig)
+  await logAction(req.user, 'Завершение имперсонации', orig.login, req.ip)
+  res.json({ token, user: { id: orig.id, login: orig.login, name: orig.name, role: orig.role, email: orig.email } })
+})
+
 
 export default r
