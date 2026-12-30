@@ -117,6 +117,15 @@ async function forceLogout(u: User): Promise<void> {
   } catch (e: any) { toast.error(e?.message || 'Ошибка') }
 }
 
+async function resetPassword(u: User): Promise<void> {
+  if (!confirm(`Сбросить пароль «${u.login}»? Пользователю будет выдан временный пароль.`)) return
+  try {
+    const r = await usersApi.resetPassword(u.id) as { tempPassword: string }
+    tempPassword.value = r.tempPassword
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+  
+
 async function openAudit(u: User): Promise<void> {
   auditUser.value = u
   auditOpen.value = true
@@ -178,6 +187,7 @@ async function copyTempPassword(): Promise<void> {
               <button class="btn-admin-outline" @click="openEdit(u)">Изменить</button>
               <button class="btn-admin-outline" @click="openAudit(u)" title="История действий">📜</button>
               <button class="btn-admin-outline" @click="forceLogout(u)">Разлогинить</button>
+              <button class="btn-admin-outline" @click="resetPassword(u)">Сбросить пароль</button>
               <button class="btn-admin-danger" @click="remove(u)">Удалить</button>
             </td>
           </tr>
