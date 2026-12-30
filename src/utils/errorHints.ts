@@ -4,6 +4,11 @@ export interface ErrorHint {
 }
 
 export const ERROR_HINTS: Record<string, ErrorHint> = {
+  // Files
+ 'file_too_large':               { title: 'Файл слишком большой',        hint: 'Уменьшите размер или сожмите изображение.' },
+
+// API
+ 'api_not_found':                { title: 'API-метод не найден',         hint: 'Проверьте URL или обратитесь к разработчику.' },
   // Auth / session
   'unauthorized':                { title: 'Требуется вход',              hint: 'Войдите в систему заново.' },
   'invalid_token':               { title: 'Сессия недействительна',      hint: 'Войдите заново.' },
