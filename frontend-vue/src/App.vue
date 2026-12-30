@@ -17,7 +17,8 @@ import ProductModal from '@/components/product/ProductModal.vue'
 import CartDrawer from '@/components/cart/CartDrawer.vue' 
 import ToastHost from '@/components/ToastHost.vue'
 import MaintenanceOverlay from '@/components/MaintenanceOverlay.vue'
-
+import { useIdleLock } from '@/composables/useIdleLock'
+  
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -30,9 +31,13 @@ const pages = usePagesStore()
 const cart = useCartStore()
 const route = useRoute()
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
-  
+useIdleLock()  
 
 onMounted(async () => {
+  if (sessionStorage.getItem('session_expired')) {
+    sessionStorage.removeItem('session_expired')
+    toast.info('Сессия истекла — войдите заново')
+  }
   try {
     await auth.init()
     const data = auth.isAuthenticated
