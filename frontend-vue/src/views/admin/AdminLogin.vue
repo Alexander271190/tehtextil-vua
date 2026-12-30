@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
 import { useSettingsStore } from '@/stores/settings'
-import ChangePasswordModal from '@/components/admin/ChangePasswordModal.vue'
+import ChangePasswordModal from './ChangePasswordModal.vue'
 
 const auth = useAuthStore()
 const settings = useSettingsStore()
