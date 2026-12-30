@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
-import { useRouter } from 'vue-router'
 import { useSettingsStore } from '@/stores/settings'
 
 const auth = useAuthStore()
