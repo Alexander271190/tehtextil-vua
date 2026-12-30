@@ -78,11 +78,14 @@ r.post('/change-password', authenticate, async (req: Request, res: Response): Pr
   if (!newPassword) {
     res.status(400).json({ error: 'Новый пароль обязателен' }); return
   }
-  const policyCheck = await validatePassword(String(newPassword))
-  if (!policyCheck.ok) {
-    res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
-  }
-
+const policyCheck = await validatePassword(String(newPassword))
+if (!policyCheck.ok) {
+  res.status(400).json({
+    error: 'Пароль не соответствует требованиям',
+    code: 'password_policy',
+    errors: policyCheck.errors,
+  }); return
+}
   const rows = await db.queryRows<User & { password_hash: string }>(
     'SELECT * FROM users WHERE id=?', [req.user!.id]
   )
