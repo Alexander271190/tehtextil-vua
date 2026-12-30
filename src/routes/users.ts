@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import * as db from '../db'
 import { authenticate, requirePermission } from '../middleware/auth'
 import { logAction } from '../utils/audit'
+import { validatePassword } from '../middleware/passwordPolicy'
 import type { User, Role } from '../types'
 
 const r = Router()
@@ -23,8 +24,9 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
   if (!login || !String(login).trim() || !name || !String(name).trim() || !password) {
     res.status(400).json({ error: 'Логин, имя и пароль обязательны' }); return
   }
-  if (String(password).length < 6) {
-    res.status(400).json({ error: 'Пароль минимум 6 символов' }); return
+  const policyCheck = await validatePassword(String(password))
+  if (!policyCheck.ok) {
+    res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
   }
 
   let roleRow: Role | null = null
@@ -91,8 +93,9 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
 
   let ph: string | null = null
   if (password) {
-    if (String(password).length < 6) {
-      res.status(400).json({ error: 'Пароль минимум 6 символов' }); return
+    const policyCheck = await validatePassword(String(password))
+    if (!policyCheck.ok) {
+      res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
     }
     ph = await bcrypt.hash(password, 10)
   }
