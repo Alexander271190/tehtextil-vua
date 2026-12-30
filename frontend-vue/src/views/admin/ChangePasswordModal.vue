@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { authApi } from '@/api/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { toast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
+const auth = useAuthStore()
 
 const oldPassword = ref('')
 const newPassword = ref('')
@@ -57,7 +58,7 @@ async function save(): Promise<void> {
   if (!allMet.value) { formError.value = 'Пароль не соответствует требованиям'; return }
   saving.value = true
   try {
-    await authApi.changePassword(oldPassword.value, newPassword.value)
+    await auth.changePassword(oldPassword.value, newPassword.value)
     reset()
     emit('close')
     toast.success('Пароль изменён')
