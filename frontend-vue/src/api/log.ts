@@ -5,6 +5,7 @@ export interface ErrorLogRow {
   level: string
   source: string | null
   message: string | null
+  stack: string | null
   user_id: number | null
   user_name: string | null
   method: string | null
@@ -13,6 +14,7 @@ export interface ErrorLogRow {
   ip: string | null
   created_at: string
 }
+
 
 export interface ErrorLogQuery {
   search?: string
