@@ -87,13 +87,19 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('admin_original_token')
     localStorage.removeItem('admin_original_user')
   }
-  /**
-   * Смена пароля.
+    /**
+   * Смена пароля. Бэкенд ротирует токен — сохраняем новый.
    */
   async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
-    await http.post('/auth/change-password', { oldPassword, newPassword })
-    if (user.value) user.value.must_change_password = 0
+    const r = await http.post<{ token: string; user?: User }>('/auth/change-password', {
+      oldPassword,
+      newPassword,
+    })
+    if (r?.token) setToken(r.token)
+    if (r?.user) user.value = r.user
+    else if (user.value) user.value.must_change_password = 0
   }
+
 
     /**
    * Вход от имени другого пользователя (имперсонация).
