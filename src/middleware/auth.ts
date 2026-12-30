@@ -37,13 +37,21 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     if (!t) return void res.status(401).json({ error: 'Требуется авторизация' })
     const p = jwt.verify(t, JWT_SECRET) as JwtPayload
     const rows = await db.queryRows<User>(
-      'SELECT id,login,name,role,active,role_id,token_version FROM users WHERE id=?',
+      'SELECT id,login,name,role,active,role_id,token_version,must_change_password FROM users WHERE id=?',
       [p.id]
     )
     if (!rows.length || !rows[0].active) return void res.status(401).json({ error: 'Пользователь неактивен' })
     if ((rows[0].token_version || 0) !== (p.tv || 0)) {
       return void res.status(401).json({ error: 'Сессия устарела' })
     }
+    // Пользователь обязан сменить пароль — пропускаем только auth-эндпоинты
+    if (rows[0].must_change_password && !req.originalUrl.startsWith('/api/auth/')) {
+      return void res.status(403).json({
+        error: 'Требуется смена пароля',
+        code: 'password_change_required',
+      })
+    }
+    
     req.user = rows[0]
     req.permissions = await getPermissionsForUser(rows[0])
     next()
