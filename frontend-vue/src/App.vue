@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { fetchPublicBootstrap, fetchAdminBootstrap } from '@/api/bootstrap'
 import { useAuthStore } from '@/stores/auth'
@@ -18,6 +17,7 @@ import CartDrawer from '@/components/cart/CartDrawer.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import MaintenanceOverlay from '@/components/MaintenanceOverlay.vue'
 import { useIdleLock } from '@/composables/useIdleLock'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
   
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -33,11 +33,29 @@ const route = useRoute()
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
 useIdleLock()  
 
+// ─── Актуализация прав при возврате на вкладку ───────────────
+let _lastFocusInit = 0
+
+function refreshPerms(): void {
+  if (!auth.isAuthenticated) return
+  // Фокус и visibilitychange срабатывают вместе — гасим дубль в пределах 5 секунд
+  if (Date.now() - _lastFocusInit < 5000) return
+  _lastFocusInit = Date.now()
+  auth.init().catch(() => {})
+}
+
+const onFocus = () => refreshPerms()
+const onVisible = () => {
+  if (document.visibilityState === 'visible') refreshPerms()
+}
+  
 onMounted(async () => {
   if (sessionStorage.getItem('session_expired')) {
     sessionStorage.removeItem('session_expired')
     toast.info('Сессия истекла — войдите заново')
   }
+  window.addEventListener('focus', onFocus)
+  document.addEventListener('visibilitychange', onVisible)
   try {
     await auth.init()
     const data = auth.isAuthenticated
