@@ -153,6 +153,7 @@ async function returnToSelf(): Promise<void> {
 <ChangePasswordModal
   v-if="locked"
   :open="true"
+  :closable="false"
   @close="onPasswordChanged"
 />
 
