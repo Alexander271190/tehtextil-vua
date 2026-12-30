@@ -4,7 +4,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { toast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 
-const props = defineProps<{ open: boolean }>()
+
 const emit = defineEmits<{ (e: 'close'): void }>()
 const auth = useAuthStore()
 
@@ -16,7 +16,8 @@ const formError = ref('')
 const formErrors = ref<string[]>([])
 const settings = useSettingsStore()
 const pol = computed(() => settings.passwordPolicy)
-
+const props = defineProps<{ open: boolean; closable?: boolean }>()
+  
 interface Requirement { label: string; done: boolean }
 
 const requirements = computed<Requirement[]>(() => {
@@ -46,6 +47,7 @@ function reset(): void {
 }
 
 function close(): void {
+  if (props.closable === false) return
   reset()
   emit('close')
 }
@@ -76,10 +78,12 @@ async function save(): Promise<void> {
 <template>
   <div v-if="open" class="admin-modal-overlay open" @click.self="close">
     <div class="admin-modal">
-      <button
-        @click="close"
-        style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:#fff;font-size:18px;color:var(--text-muted);cursor:pointer;"
-      >×</button>
+   <button
+      v-if="props.closable !== false"
+      @click="close"
+      style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:#fff;font-size:18px;color:var(--text-muted);cursor:pointer;"
+   >×</button>
+
       <h3>Смена пароля</h3>
 
       <form @submit.prevent="save">
@@ -111,7 +115,7 @@ async function save(): Promise<void> {
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-admin-outline" @click="close">Отмена</button>
+          <button v-if="props.closable !== false" type="button" class="btn-admin-outline" @click="close">Отмена</button>
           <button type="submit" class="btn-admin-primary" :disabled="saving || !allMet">
             {{ saving ? 'Сохранение…' : 'Сохранить' }}
           </button>
