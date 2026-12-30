@@ -196,6 +196,7 @@ export async function migrate(): Promise<void> {
   await addColumn('users', 'last_ip', 'VARCHAR(64) NULL')
   await addColumn('users', 'token_version', 'INT NOT NULL DEFAULT 0')
   await addColumn('users', 'role_id', 'INT NULL')
+  await addColumn('users', 'must_change_password', 'TINYINT(1) NOT NULL DEFAULT 0')
   try { await queryExec("ALTER TABLE users MODIFY role VARCHAR(64) NOT NULL DEFAULT 'admin'") } catch {}
 
   // products
