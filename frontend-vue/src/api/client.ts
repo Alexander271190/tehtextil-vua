@@ -95,11 +95,22 @@ export async function request<T = any>(
       e.code = 'password_change_required'
       throw e
     }
-    // 401 на защищённом эндпоинте → сбросить токен и уведомить
+    // 401 на защищённом эндпоинте → сброс токена, хвостов имперсонации и редирект на логин
     if (res.status === 401 && !path.startsWith('/auth/login')) {
       setToken('')
+      localStorage.removeItem('admin_original_token')
+      localStorage.removeItem('admin_original_user')
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('session_expired', '1')
+        window.location.href = '/admin'
+      }
       if (onUnauthorized) onUnauthorized()
+      const e = new Error('Сессия истекла') as ApiError
+      e.status = 401
+      e.code = 'SESSION_EXPIRED'
+      throw e
     }
+
     const err = new Error(
       (data && typeof data === 'object' && data.error) ||
       (typeof data === 'string' && data) ||
