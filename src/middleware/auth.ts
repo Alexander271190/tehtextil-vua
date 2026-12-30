@@ -39,12 +39,20 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     if (!t) return void res.status(401).json({ error: 'Требуется авторизация' })
     const p = jwt.verify(t, JWT_SECRET) as JwtPayload
     const rows = await db.queryRows<User>(
-      'SELECT id,login,name,role,active,role_id,token_version,must_change_password FROM users WHERE id=?',
-      [p.id]
-    )
+     'SELECT id,login,name,role,active,role_id,token_version,must_change_password,password_changed_at FROM users WHERE id=?',
+     [p.id]
+   )
+
     if (!rows.length || !rows[0].active) return void res.status(401).json({ error: 'Пользователь неактивен' })
     if ((rows[0].token_version || 0) !== (p.tv || 0)) {
       return void res.status(401).json({ error: 'Сессия устарела' })
+    }
+    // Пароль сменён после выдачи этого токена → сессия недействительна
+    if (rows[0].password_changed_at && !p.impersonatedBy) {
+      const pwdTs = Math.floor(new Date(rows[0].password_changed_at).getTime() / 1000)
+      if (pwdTs > (p.iat || 0) + 2) {
+        return void res.status(401).json({ error: 'Пароль был изменён, войдите заново' })
+      }
     }
 
     // Сначала заполняем контекст запроса
