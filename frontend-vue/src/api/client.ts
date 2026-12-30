@@ -122,7 +122,9 @@ export async function request<T = any>(
     }
     throw err
   }
-
+    if (!path.startsWith('/auth/')) {
+      maybeRefreshUser().catch(() => {})
+   }
   return data as T
 }
 
@@ -136,4 +138,21 @@ export const http = {
   patch: <T = any>(path: string, body?: unknown) => request<T>(path, 'PATCH', body),
   delete: <T = any>(path: string) => request<T>(path, 'DELETE'),
   upload: <T = any>(path: string, form: FormData) => request<T>(path, 'POST', form, true),
+}
+
+// ─── Фоновый refresh прав ────────────────────────────────────
+let _lastPermsCheck = 0
+let _refreshing = false
+
+export async function maybeRefreshUser(): Promise<void> {
+  if (_refreshing) return
+  if (Date.now() - _lastPermsCheck < 60_000) return
+  _lastPermsCheck = Date.now()
+  _refreshing = true
+  try {
+    const { useAuthStore } = await import('@/stores/auth')
+    const auth = useAuthStore()
+    if (auth.isAuthenticated) await auth.init()
+  } catch { /* тихо игнорируем — не критично */ }
+  finally { _refreshing = false }
 }
