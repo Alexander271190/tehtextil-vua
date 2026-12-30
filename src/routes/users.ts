@@ -5,8 +5,27 @@ import { authenticate, requirePermission } from '../middleware/auth'
 import { logAction } from '../utils/audit'
 import { validatePassword } from '../middleware/passwordPolicy'
 import type { User, Role } from '../types'
+import crypto from 'crypto'
 
 const r = Router()
+// Временный пароль: 12 символов, гарантированно есть все классы.
+// Неоднозначные символы (l, 1, O, 0, I) исключены — их сложно продиктовать.
+function generateTempPassword(len = 12): string {
+  const lower = 'abcdefghijkmnpqrstuvwxyz'
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const digits = '23456789'
+  const special = '!@#$%&*?'
+  const all = lower + upper + digits + special
+  const pick = (set: string): string => set[crypto.randomInt(set.length)]
+  const chars = [pick(lower), pick(upper), pick(digits), pick(special)]
+  while (chars.length < len) chars.push(pick(all))
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1)
+    ;[chars[i], chars[j]] = [chars[j], chars[i]]
+  }
+  return chars.join('')
+}
+
 r.use(authenticate, requirePermission('users.manage'))
 
 r.get('/', async (_req: Request, res: Response): Promise<void> => {
@@ -21,12 +40,21 @@ r.get('/', async (_req: Request, res: Response): Promise<void> => {
 
 r.post('/', async (req: Request, res: Response): Promise<void> => {
   const { login, name, password, role, role_id, email, active } = req.body || {}
-  if (!login || !String(login).trim() || !name || !String(name).trim() || !password) {
-    res.status(400).json({ error: 'Логин, имя и пароль обязательны' }); return
+  if (!login || !String(login).trim() || !name || !String(name).trim()) {
+    res.status(400).json({ error: 'Логин и имя обязательны' }); return
   }
-  const policyCheck = await validatePassword(String(password))
-  if (!policyCheck.ok) {
-    res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
+
+  // Пароль задан — обычная валидация. Пустой — генерируем временный и требуем смены.
+  let finalPassword = password ? String(password) : ''
+  let mustChange = 0
+  if (finalPassword) {
+    const policyCheck = await validatePassword(finalPassword)
+    if (!policyCheck.ok) {
+      res.status(400).json({ error: 'Пароль не соответствует требованиям', errors: policyCheck.errors }); return
+    }
+  } else {
+    finalPassword = generateTempPassword(12)
+    mustChange = 1
   }
 
   let roleRow: Role | null = null
@@ -48,14 +76,16 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
   const exists = await db.queryRows<{ id: number }>('SELECT id FROM users WHERE login=?', [loginN])
   if (exists.length) { res.status(409).json({ error: 'Пользователь уже существует' }); return }
 
-  const h = await bcrypt.hash(password, 10)
+  const h = await bcrypt.hash(finalPassword, 10)
   const ins = await db.queryExec(
-    'INSERT INTO users (login,password_hash,name,role,role_id,email,active) VALUES (?,?,?,?,?,?,?)',
+    'INSERT INTO users (login,password_hash,name,role,role_id,email,active,must_change_password) VALUES (?,?,?,?,?,?,?,?)',
     [loginN, h, String(name).trim(), roleRow.slug, roleRow.id,
-     email ? String(email).trim() : null, active ? 1 : 0]
+     email ? String(email).trim() : null, active ? 1 : 0, mustChange]
   )
-  await logAction(req.user, 'Создание пользователя', loginN, req.ip)
-  res.json({ id: ins.insertId })
+  await logAction(req.user, mustChange
+    ? 'Создание пользователя (временный пароль)'
+    : 'Создание пользователя', loginN, req.ip)
+  res.json(mustChange ? { id: ins.insertId, tempPassword: finalPassword } : { id: ins.insertId })
 })
 
 r.put('/:id', async (req: Request, res: Response): Promise<void> => {
