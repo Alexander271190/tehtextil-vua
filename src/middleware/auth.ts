@@ -36,22 +36,22 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   try {
     const h = req.headers.authorization || ''
     const t = h.startsWith('Bearer ') ? h.slice(7) : null
-    if (!t) return void res.status(401).json({ error: 'Требуется авторизация' })
+    if (!t) return void res.status(401).json({ error: 'Требуется авторизация', code: 'unauthorized' })
     const p = jwt.verify(t, JWT_SECRET) as JwtPayload
     const rows = await db.queryRows<User>(
      'SELECT id,login,name,role,active,role_id,token_version,must_change_password,password_changed_at FROM users WHERE id=?',
      [p.id]
    )
 
-    if (!rows.length || !rows[0].active) return void res.status(401).json({ error: 'Пользователь неактивен' })
+    if (!rows.length || !rows[0].active) return void res.status(401).json({ error: 'Пользователь неактивен', code: 'user_inactive' })
     if ((rows[0].token_version || 0) !== (p.tv || 0)) {
-      return void res.status(401).json({ error: 'Сессия устарела' })
+      return void res.status(401).json({ error: 'Сессия устарела', code: 'session_expired' })
     }
     // Пароль сменён после выдачи этого токена → сессия недействительна
     if (rows[0].password_changed_at && !p.impersonatedBy) {
       const pwdTs = Math.floor(new Date(rows[0].password_changed_at).getTime() / 1000)
       if (pwdTs > (p.iat || 0) + 2) {
-        return void res.status(401).json({ error: 'Пароль был изменён, войдите заново' })
+        return void res.status(401).json({ error: 'Пароль был изменён, войдите заново', code: 'password_changed' })
       }
     }
 
@@ -69,24 +69,25 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     }
     next()
   } catch {
-    res.status(401).json({ error: 'Неверный или просроченный токен' })
+    res.status(401).json({ error: 'Неверный или просроченный токен', code: 'invalid_token' })
   }
 }
 
 export function requireRole(roles: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.user) return void res.status(401).json({ error: 'Требуется авторизация' })
-    if (!roles.includes(req.user.role)) return void res.status(403).json({ error: 'Недостаточно прав' })
+    if (!req.user) return void res.status(401).json({ error: 'Требуется авторизация', code: 'unauthorized' })
+    if (!roles.includes(req.user.role)) return void res.status(403).json({ error: 'Недостаточно прав', code: 'forbidden'
+ })
     next()
   }
 }
 
 export function requirePermission(key: string) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.user) return void res.status(401).json({ error: 'Требуется авторизация' })
+    if (!req.user) return void res.status(401).json({ error: 'Требуется авторизация', code: 'unauthorized' })
     if (req.user.role === 'superadmin') return next()
     if (!req.permissions || !req.permissions.has(key)) {
-      return void res.status(403).json({ error: 'Действие отключено' })
+      return void res.status(403).json({ error: 'Действие отключено', code: 'forbidden' })
     }
     next()
   }
