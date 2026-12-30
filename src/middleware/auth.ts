@@ -46,17 +46,19 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     if ((rows[0].token_version || 0) !== (p.tv || 0)) {
       return void res.status(401).json({ error: 'Сессия устарела' })
     }
-    // Пользователь обязан сменить пароль — пропускаем только auth-эндпоинты
-    if (rows[0].must_change_password && !req.originalUrl.startsWith('/api/auth/')) {
+
+    // Сначала заполняем контекст запроса
+    req.user = rows[0]
+    req.permissions = await getPermissionsForUser(rows[0])
+    req.impersonatedBy = p.impersonatedBy
+
+    // Пользователь обязан сменить пароль — пропускаем auth-эндпоинты и имперсонацию
+    if (rows[0].must_change_password && !req.impersonatedBy && !req.originalUrl.startsWith('/api/auth/')) {
       return void res.status(403).json({
         error: 'Требуется смена пароля',
         code: 'password_change_required',
       })
     }
-    
-    req.user = rows[0]
-    req.permissions = await getPermissionsForUser(rows[0])
-    req.impersonatedBy = p.impersonatedBy
     next()
   } catch {
     res.status(401).json({ error: 'Неверный или просроченный токен' })
