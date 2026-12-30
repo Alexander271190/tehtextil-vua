@@ -13,7 +13,7 @@ const orderLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Слишком много заявок. Повторите через 10 минут.' },
+  message: { error: 'Слишком много заявок. Повторите через 10 минут.', code: 'rate_limit_orders' },
 })
 
 /**
@@ -35,10 +35,10 @@ function parseItems(raw: string | OrderItem[] | null | undefined): { items: Orde
 r.post('/', orderLimiter, async (req: Request, res: Response): Promise<void> => {
   const { company = '', contact, phone = '', email = '', delivery = '', items } = req.body || {}
   if (!contact || !String(contact).trim()) {
-    res.status(400).json({ error: 'Контакт обязателен' }); return
+    res.status(400).json({ error: 'Контакт обязателен', code: 'contact_required' }); return
   }
   if (!Array.isArray(items) || !items.length) {
-    res.status(400).json({ error: 'Корзина пуста' }); return
+    res.status(400).json({ error: 'Корзина пуста', code: 'empty_cart' }); return
   }
 
   // Проверка: онлайн-заявки не отключены
@@ -48,7 +48,7 @@ r.post('/', orderLimiter, async (req: Request, res: Response): Promise<void> => 
   let ordersEnabled = true
   try { ordersEnabled = JSON.parse(tRow[0]?.setting_value || '{}').ordersEnabled !== false } catch {}
   if (!ordersEnabled) {
-    res.status(403).json({ error: 'Приём онлайн-заявок отключён. Позвоните нам.' }); return
+    res.status(403).json({ error: 'Приём онлайн-заявок отключён. Позвоните нам.', code: 'orders_disabled' }); return
   }
 
   // Пересчёт по БД
@@ -70,7 +70,7 @@ r.post('/', orderLimiter, async (req: Request, res: Response): Promise<void> => 
     safeItemsArr.push({ id: p.id, title: p.title, unit: p.unit, qty, price })
   }
   if (!safeItemsArr.length) {
-    res.status(400).json({ error: 'Все позиции не найдены' }); return
+    res.status(400).json({ error: 'Все позиции не найдены', code: 'items_not_found' }); return
   }
 
   const num = 'TT-' + Date.now().toString(36).toUpperCase()
@@ -130,7 +130,7 @@ r.get('/export.csv', authenticate, requirePermission('orders.export'), async (_r
 // Одна заявка
 r.get('/:id', authenticate, requirePermission('orders.view'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<Order>('SELECT * FROM orders WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найдена' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найдена', code: 'not_found' }); return }
   const { items, corrupted } = parseItems(rows[0].items)
   res.json({ ...rows[0], items, items_corrupted: corrupted })
 })
@@ -139,10 +139,10 @@ r.patch('/:id/status', authenticate, requirePermission('orders.edit'), async (re
   const { status } = req.body || {}
   const allowed = ['new','processing','invoice','shipped','cancelled']
   if (!allowed.includes(status)) {
-    res.status(400).json({ error: 'Недопустимый статус' }); return
+    res.status(400).json({ error: 'Недопустимый статус', code: 'invalid_status' }); return
   }
   const ex = await db.queryRows<{ '1': number }>('SELECT 1 FROM orders WHERE id=?', [req.params.id])
-  if (!ex.length) { res.status(404).json({ error: 'Заявка не найдена' }); return }
+  if (!ex.length) { res.status(404).json({ error: 'Заявка не найдена', code: 'not_found' }); return }
   await db.queryExec('UPDATE orders SET status=?, manager_id=? WHERE id=?', [status, req.user!.id, req.params.id])
   await logAction(req.user, 'Статус заявки', `#${req.params.id}: ${status}`, req.ip)
   res.json({ ok: true })
@@ -151,13 +151,15 @@ r.patch('/:id/status', authenticate, requirePermission('orders.edit'), async (re
 r.patch('/:id/comment', authenticate, requirePermission('orders.edit'), async (req: Request, res: Response): Promise<void> => {
   const { comment = '' } = req.body || {}
   const ex = await db.queryRows<{ '1': number }>('SELECT 1 FROM orders WHERE id=?', [req.params.id])
-  if (!ex.length) { res.status(404).json({ error: 'Заявка не найдена' }); return }
+  if (!ex.length) { res.status(404).json({ error: 'Заявка не найдена', code: 'not_found' }); return }
   await db.queryExec('UPDATE orders SET admin_comment=?, manager_id=? WHERE id=?', [comment, req.user!.id, req.params.id])
   await logAction(req.user, 'Комментарий к заявке', `#${req.params.id}`, req.ip)
   res.json({ ok: true })
 })
 
 r.delete('/:id', authenticate, requireRole(['superadmin']), async (req: Request, res: Response): Promise<void> => {
+  const rows = await db.queryRows<{ '1': number }>('SELECT 1 FROM orders WHERE id=?', [req.params.id])
+  if (!rows.length) { res.status(404).json({ error: 'Заявка не найдена', code: 'not_found' }); return }
   await db.queryExec('DELETE FROM orders WHERE id=?', [req.params.id])
   await logAction(req.user, 'Удаление заявки', '#' + req.params.id, req.ip)
   res.json({ ok: true })
