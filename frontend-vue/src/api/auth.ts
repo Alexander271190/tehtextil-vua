@@ -1,15 +1,5 @@
 import { http } from './client'
-import type { User } from '@/types/models'
-
-export interface PasswordPolicy {
-  minLength: number
-  maxLength: number
-  requireLower: boolean
-  requireUpper: boolean
-  requireDigit: boolean
-  requireSpecial: boolean
-  forbidSpaces: boolean
-}
+import type { User, PasswordPolicy } from '@/types/models'
 
 export interface LoginResponse {
   token: string
