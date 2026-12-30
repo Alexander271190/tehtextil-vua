@@ -1,3 +1,6 @@
+import { http } from './client'
+import type { User } from '@/types/models'
+
 export interface PasswordPolicy {
   minLength: number
   maxLength: number
@@ -6,6 +9,11 @@ export interface PasswordPolicy {
   requireDigit: boolean
   requireSpecial: boolean
   forbidSpaces: boolean
+}
+
+export interface LoginResponse {
+  token: string
+  user: User
 }
 
 export const authApi = {
@@ -17,5 +25,4 @@ export const authApi = {
   getPasswordPolicy: () => http.get<PasswordPolicy>('/auth/password-policy'),
   impersonate: (userId: number) => http.post<{ token: string; user: User }>(`/auth/impersonate/${userId}`, {}),
   stopImpersonate: () => http.post<{ token: string; user: User }>('/auth/stop-impersonate', {}),
-
 }
