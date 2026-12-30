@@ -172,4 +172,6 @@ export interface JwtPayload {
   tv: number
   iat?: number
   exp?: number
+  impersonatedBy?: number
+  impersonatedByName?: string
 }
