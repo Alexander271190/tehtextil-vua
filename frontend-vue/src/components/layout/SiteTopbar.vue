@@ -7,9 +7,26 @@ import { downloadPriceList } from '@/utils/priceList'
 const settings = useSettingsStore()
 const auth = useAuthStore()
 const g = computed(() => settings.general)
+
+async function returnToSelf(): Promise<void> {
+  try {
+    await auth.stopImpersonate()
+    window.location.href = '/admin'
+  } catch (e: any) { console.error(e) }
+}
+
 </script>
 
 <template>
+  <div v-if="auth.isImpersonating"
+     style="display:flex;align-items:center;gap:12px;padding:8px 16px;background:#fff3cd;border-bottom:1px solid #f0d896;font-size:13px;">
+    <span>Работаете как <strong>{{ auth.user?.name }}</strong> ({{ auth.user?.login }})</span>
+    <button @click="returnToSelf"
+            style="cursor:pointer;border:none;background:none;text-decoration:underline;color:#856404;">
+      Вернуться
+    </button>
+  </div>
+
   <div class="topbar" v-if="settings.isVisible('topbar')">
     <div class="container topbar-inner">
       <div class="topbar-left">
