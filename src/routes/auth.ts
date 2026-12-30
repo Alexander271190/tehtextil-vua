@@ -29,10 +29,15 @@ r.post('/login', loginRateLimit, async (req: Request, res: Response): Promise<vo
   await logAction({ id: u.id, login: u.login, name: u.name }, 'Вход в панель', u.login, req.ip)
 
   const perms = u.role === 'superadmin' ? null : [...(await getPermissionsForUser(u))]
+  const needPasswordChange = !!u.must_change_password
   res.json({
     token,
-    user: { id: u.id, login: u.login, name: u.name, role: u.role },
+    user: {
+      id: u.id, login: u.login, name: u.name, role: u.role,
+      must_change_password: needPasswordChange ? 1 : 0,
+    },
     permissions: perms,
+    needPasswordChange,
   })
 })
 
@@ -44,7 +49,9 @@ r.get('/verify', authenticate, async (req: Request, res: Response): Promise<void
       login: req.user!.login,
       name: req.user!.name,
       role: req.user!.role,
+      must_change_password: req.user!.must_change_password || 0,
     },
+
     permissions: perms,
   })
 })
@@ -67,7 +74,11 @@ r.post('/change-password', authenticate, async (req: Request, res: Response): Pr
     res.status(400).json({ error: 'Старый пароль неверный' }); return
   }
   const h = await bcrypt.hash(newPassword, 10)
-  await db.queryExec('UPDATE users SET password_hash=? WHERE id=?', [h, req.user!.id])
+  await db.queryExec(
+    'UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?',
+    [h, req.user!.id]
+  )
+
   await logAction(req.user, 'Смена пароля', req.user!.login, req.ip)
   res.json({ ok: true })
 })
