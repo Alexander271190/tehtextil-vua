@@ -161,7 +161,24 @@ export async function initSchema(): Promise<void> {
       error TEXT,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-  ]
+ 
+    `CREATE TABLE IF NOT EXISTS app_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      level VARCHAR(20) DEFAULT 'error',
+      source VARCHAR(50),
+      message TEXT,
+      stack TEXT,
+      user_id INT,
+      user_name VARCHAR(128),
+      method VARCHAR(10),
+      url VARCHAR(500),
+      status_code INT,
+      ip VARCHAR(64),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_ts (created_at),
+      INDEX idx_level (level)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+ ]
 
   for (const sql of ddls) await queryExec(sql)
   console.log('[db] schema ok')
@@ -197,6 +214,7 @@ export async function migrate(): Promise<void> {
   await addColumn('users', 'token_version', 'INT NOT NULL DEFAULT 0')
   await addColumn('users', 'role_id', 'INT NULL')
   await addColumn('users', 'must_change_password', 'TINYINT(1) NOT NULL DEFAULT 0')
+  await addColumn('users', 'password_changed_at', 'TIMESTAMP NULL')
   try { await queryExec("ALTER TABLE users MODIFY role VARCHAR(64) NOT NULL DEFAULT 'admin'") } catch {}
 
   // products
