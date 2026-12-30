@@ -45,6 +45,7 @@ export async function loginRateLimit(req: Request, res: Response, next: NextFunc
       res.setHeader('Retry-After', retrySec)
       res.status(429).json({
         error: `Слишком много попыток входа. Повторите через ${Math.ceil(WINDOW_MS / 60000)} минут.`,
+        code: 'rate_limit_login',
       })
       return
     }
