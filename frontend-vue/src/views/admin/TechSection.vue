@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import type { PasswordPolicy } from '@/api/auth'
 import { settingsApi } from '@/api/settings'
 import { useSettingsStore } from '@/stores/settings'
 import { toast } from '@/composables/useToast'
+import { authApi } from '@/api/auth'
 
 const settings = useSettingsStore()
 const t = computed(() => settings.tech)
@@ -18,8 +20,24 @@ const form = ref({
   showRecommended: t.value.showRecommended !== false,
   recommendedTitle: t.value.recommendedTitle || 'Рекомендуем',
   recommendedCount: t.value.recommendedCount || 4,
+  passwordMinLength: t.value.passwordMinLength ?? 8,
+  passwordMaxLength: t.value.passwordMaxLength ?? 64,
+  passwordRequireLower: t.value.passwordRequireLower !== false,
+  passwordRequireUpper: t.value.passwordRequireUpper !== false,
+  passwordRequireDigit: t.value.passwordRequireDigit !== false,
+  passwordRequireSpecial: t.value.passwordRequireSpecial !== false,
+  passwordForbidSpaces: t.value.passwordForbidSpaces !== false,
 })
+
 const saving = ref(false)
+const policy = ref<PasswordPolicy | null>(null)
+
+onMounted(async () => {
+  try {
+    const res = await authApi.getPasswordPolicy()
+    policy.value = res as unknown as PasswordPolicy
+  } catch { /* не критично: покажем пустой блок */ }
+})
 
 async function save(): Promise<void> {
   saving.value = true
@@ -36,6 +54,14 @@ async function save(): Promise<void> {
       showRecommended: form.value.showRecommended,
       recommendedTitle: form.value.recommendedTitle.trim() || 'Рекомендуем',
       recommendedCount: Math.max(1, Math.min(12, Number(form.value.recommendedCount) || 4)),
+      passwordMinLength: Math.max(4, Number(form.value.passwordMinLength) || 8),
+      passwordMaxLength: Math.max(Number(form.value.passwordMinLength) + 1, Number(form.value.passwordMaxLength) || 64),
+      passwordRequireLower: form.value.passwordRequireLower,
+      passwordRequireUpper: form.value.passwordRequireUpper,
+      passwordRequireDigit: form.value.passwordRequireDigit,
+      passwordRequireSpecial: form.value.passwordRequireSpecial,
+      passwordForbidSpaces: form.value.passwordForbidSpaces,
+
     }
     await settingsApi.update({ tech })
     settings.tech = tech as any
@@ -83,6 +109,42 @@ async function save(): Promise<void> {
           </label>
         </div>
       </div>
+
+     <div class="admin-card">
+        <h3>Парольная политика</h3>
+        <div class="sec-desc" v-if="policy">
+          Сейчас действует: от {{ policy.minLength }} до {{ policy.maxLength }} символов
+        </div>
+        <div class="form-grid">
+          <label class="form-field">Мин. длина
+            <input v-model.number="form.passwordMinLength" type="number" min="4" max="64" />
+          </label>
+          <label class="form-field">Макс. длина
+            <input v-model.number="form.passwordMaxLength" type="number" min="5" max="128" />
+          </label>
+          <label class="form-field" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+            <input type="checkbox" v-model="form.passwordRequireLower" style="accent-color:var(--green-700);width:16px;height:16px;" />
+            Строчные буквы
+          </label>
+          <label class="form-field" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+            <input type="checkbox" v-model="form.passwordRequireUpper" style="accent-color:var(--green-700);width:16px;height:16px;" />
+            Заглавные буквы
+          </label>
+          <label class="form-field" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+            <input type="checkbox" v-model="form.passwordRequireDigit" style="accent-color:var(--green-700);width:16px;height:16px;" />
+            Цифры
+          </label>
+          <label class="form-field" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+            <input type="checkbox" v-model="form.passwordRequireSpecial" style="accent-color:var(--green-700);width:16px;height:16px;" />
+            Спецсимволы
+          </label>
+          <label class="form-field" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+            <input type="checkbox" v-model="form.passwordForbidSpaces" style="accent-color:var(--green-700);width:16px;height:16px;" />
+            Запретить пробелы
+          </label>
+        </div>
+      </div>
+
 
       <div class="admin-card">
         <h3>Коды</h3>
