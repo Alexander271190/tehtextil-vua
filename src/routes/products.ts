@@ -55,7 +55,7 @@ r.get('/public/:slug', async (req: Request, res: Response): Promise<void> => {
     "SELECT * FROM products WHERE slug=? AND status='published'",
     [req.params.slug]
   )
-  if (!rows.length) { res.status(404).json({ error: 'Не найдено' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найдено', code: 'not_found' }); return }
   const p = rows[0]
   const related = await db.queryRows<Product>(
     'SELECT * FROM products WHERE category_id=? AND id<>? AND status=\'published\' LIMIT 6',
@@ -92,7 +92,7 @@ r.get('/export', authenticate, requirePermission('products.export'), async (_req
 // Создание
 r.post('/', authenticate, requirePermission('products.create'), async (req: Request, res: Response): Promise<void> => {
   const d = pick(req.body || {})
-  if (!d.title || !String(d.title).trim()) { res.status(400).json({ error: 'Название обязательно' }); return }
+  if (!d.title || !String(d.title).trim()) { res.status(400).json({ error: 'Название обязательно', code: 'title_required' }); return }
   d.title = String(d.title).trim()
   d.id = 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   if (!d.art) d.art = 'whiteFold'
@@ -106,10 +106,17 @@ r.post('/', authenticate, requirePermission('products.create'), async (req: Requ
   d.sort_order = d.sort_order ?? (Number(m.m) + 1)
 
   const cols = Object.keys(d)
-  await db.queryExec(
-    `INSERT INTO products (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
-    cols.map(c => d[c])
-  )
+  try {
+    await db.queryExec(
+      `INSERT INTO products (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+      cols.map(c => d[c])
+    )
+  } catch (e: any) {
+    if (e?.code === 'ER_DUP_ENTRY') {
+      res.status(409).json({ error: 'URL уже занят', code: 'slug_conflict' }); return
+    }
+    throw e
+  }
   await logAction(req.user, 'Создание товара', d.title, req.ip)
   res.json({ id: d.id, slug: d.slug })
 })
@@ -129,7 +136,9 @@ r.post('/reorder', authenticate, requirePermission('products.reorder'), async (r
 // Импорт
 r.post('/import', authenticate, requirePermission('products.import'), async (req: Request, res: Response): Promise<void> => {
   const items: any[] = Array.isArray(req.body?.items) ? req.body.items : []
-  if (!items.length) { res.status(400).json({ error: 'items пуст' }); return }
+  if (!items.length) {
+  res.status(400).json({ error: 'items пуст', code: 'import_empty' }); return
+}
 
   let created = 0, updated = 0
   await withTransaction(async (c) => {
@@ -201,7 +210,7 @@ r.post('/import', authenticate, requirePermission('products.import'), async (req
 // Дублирование
 r.post('/:id/duplicate', authenticate, requirePermission('products.duplicate'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<Product>('SELECT * FROM products WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Товар не найден', code: 'not_found' }); return }
   const src = rows[0]
   const newId = 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const slug = await uniqueSlug('products', (src.slug || src.title) + '-copy')
@@ -229,12 +238,12 @@ await db.queryExec(
 // Обновление
 r.put('/:id', authenticate, requirePermission('products.edit'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<Product>('SELECT * FROM products WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Товар не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Товар не найден', code: 'not_found' }); return }
   const src = rows[0]
 
   const d = pick(req.body || {})
   if (d.title !== undefined && !String(d.title).trim()) {
-    res.status(400).json({ error: 'Название обязательно' }); return
+    res.status(400).json({ error: 'Название обязательно', code: 'title_required' }); return
   }
   if (d.slug === '') delete d.slug
   if (d.title && d.title !== src.title && !d.slug) {
@@ -242,12 +251,22 @@ r.put('/:id', authenticate, requirePermission('products.edit'), async (req: Requ
   }
   if (d.slug) d.slug = await uniqueSlug('products', d.slug, req.params.id)
   const cols = Object.keys(d)
-  if (!cols.length) { res.status(400).json({ error: 'Нет полей' }); return }
+  if (!cols.length) {
+  res.status(400).json({ error: 'Нет полей для обновления', code: 'no_fields' });
+  return
+}
 
-  await db.queryExec(
-    `UPDATE products SET ${cols.map(c => c + '=?').join(', ')} WHERE id=?`,
-    [...cols.map(c => d[c]), req.params.id]
-  )
+  try {
+    await db.queryExec(
+      `UPDATE products SET ${cols.map(c => c + '=?').join(', ')} WHERE id=?`,
+      [...cols.map(c => d[c]), req.params.id]
+    )
+  } catch (e: any) {
+    if (e?.code === 'ER_DUP_ENTRY') {
+      res.status(409).json({ error: 'URL уже занят', code: 'slug_conflict' }); return
+    }
+    throw e
+  }
   await logAction(req.user, 'Редактирование товара', d.title || src.title, req.ip)
   res.json({ ok: true, slug: d.slug || src.slug })
 })
@@ -255,7 +274,7 @@ r.put('/:id', authenticate, requirePermission('products.edit'), async (req: Requ
 // Удаление
 r.delete('/:id', authenticate, requirePermission('products.delete'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<{ title: string }>('SELECT title FROM products WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Товар не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Товар не найден', code: 'not_found' }); return }
   await db.queryExec('DELETE FROM products WHERE id=?', [req.params.id])
   await logAction(req.user, 'Удаление товара', rows[0].title, req.ip)
   res.json({ ok: true })
@@ -266,7 +285,7 @@ r.patch('/:id/recommended', authenticate, requirePermission('products.edit'), as
   const rows = await db.queryRows<{ recommended: number; title: string }>(
     'SELECT recommended, title FROM products WHERE id=?', [req.params.id]
   )
-  if (!rows.length) { res.status(404).json({ error: 'Товар не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Товар не найден', code: 'not_found' }); return }
   const v = rows[0].recommended ? 0 : 1
   await db.queryExec('UPDATE products SET recommended=? WHERE id=?', [v, req.params.id])
   await logAction(req.user, 'Рекомендация', rows[0].title, req.ip)
@@ -276,7 +295,9 @@ r.patch('/:id/recommended', authenticate, requirePermission('products.edit'), as
 // Массовое изменение
 r.patch('/bulk', authenticate, requirePermission('products.edit'), async (req: Request, res: Response): Promise<void> => {
   const { ids, changes } = req.body || {}
-  if (!Array.isArray(ids) || !ids.length) { res.status(400).json({ error: 'ids обязательны' }); return }
+  if (!Array.isArray(ids) || !ids.length) {
+  res.status(400).json({ error: 'ids обязательны', code: 'ids_required' }); return
+}
 
   await withTransaction(async (c) => {
     for (const id of ids) {
