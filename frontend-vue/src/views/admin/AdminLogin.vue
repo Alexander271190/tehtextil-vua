@@ -6,7 +6,6 @@ import { useRouter } from 'vue-router'
 import { useSettingsStore } from '@/stores/settings'
 
 const auth = useAuthStore()
-const router = useRouter()
 const settings = useSettingsStore()
 const login = ref('')
 const password = ref('')
