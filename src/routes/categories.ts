@@ -15,7 +15,7 @@ r.get('/', authenticate, async (_req: Request, res: Response): Promise<void> => 
 r.post('/', authenticate, requirePermission('categories.edit'), async (req: Request, res: Response): Promise<void> => {
   const body = req.body || {}
   const name = String(body.name || '').trim()
-  if (!name) { res.status(400).json({ error: 'Название обязательно' }); return }
+  if (!name) { res.status(400).json({ error: 'Название обязательно', code: 'name_required' }); return }
 
   const id = 'cat_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
   const slug = await uniqueSlug('categories', body.slug || name)
@@ -39,7 +39,7 @@ r.post('/', authenticate, requirePermission('categories.edit'), async (req: Requ
 
 r.post('/reorder', authenticate, requirePermission('categories.edit'), async (req: Request, res: Response): Promise<void> => {
   const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids : []
-  if (!ids.length) { res.status(400).json({ error: 'ids обязательны' }); return }
+  if (!ids.length) { res.status(400).json({ error: 'ids обязательны', code: 'ids_required' }); return }
 
   await withTransaction(async (c) => {
     for (let i = 0; i < ids.length; i++) {
@@ -52,7 +52,7 @@ r.post('/reorder', authenticate, requirePermission('categories.edit'), async (re
 
 r.put('/:id', authenticate, requirePermission('categories.edit'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<Category>('SELECT * FROM categories WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Категория не найдена' }); return }
+   if (!rows.length) { res.status(404).json({ error: 'Категория не найдена', code: 'not_found' }); return }
   const cat = rows[0]
   const body = req.body || {}
 
@@ -66,7 +66,7 @@ r.put('/:id', authenticate, requirePermission('categories.edit'), async (req: Re
     if (!(k in body)) continue
     if (k === 'name') {
       const v = String(body.name || '').trim()
-      if (!v) { res.status(400).json({ error: 'Название обязательно' }); return }
+      if (!v) { res.status(400).json({ error: 'Название обязательно', code: 'name_required' }); return }
       sets.push('name=?'); vals.push(v)
     } else if (k === 'slug') {
       const v = String(body.slug || '').trim()
@@ -89,7 +89,7 @@ r.put('/:id', authenticate, requirePermission('categories.edit'), async (req: Re
     sets.push('slug=?'); vals.push(newSlug)
   }
 
-  if (!sets.length) { res.status(400).json({ error: 'Нет полей' }); return }
+  if (!sets.length) { res.status(400).json({ error: 'Нет полей', code: 'no_fields' }); return }
   vals.push(req.params.id)
   await db.queryExec(`UPDATE categories SET ${sets.join(', ')} WHERE id=?`, vals)
   await logAction(req.user, 'Изменение категории', body.name || cat.name, req.ip)
@@ -98,7 +98,7 @@ r.put('/:id', authenticate, requirePermission('categories.edit'), async (req: Re
 
 r.put('/:id/enabled', authenticate, requirePermission('categories.edit'), async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<{ name: string }>('SELECT name FROM categories WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Категория не найдена' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Категория не найдена', code: 'not_found' }); return }
   const v = req.body?.enabled ? 1 : 0
   await db.queryExec('UPDATE categories SET enabled=? WHERE id=?', [v, req.params.id])
   await logAction(req.user, 'Видимость категории', `${rows[0].name}: ${v ? 'вкл' : 'выкл'}`, req.ip)
@@ -107,23 +107,29 @@ r.put('/:id/enabled', authenticate, requirePermission('categories.edit'), async 
 
 r.delete('/:id', authenticate, requirePermission('categories.delete'), async (req: Request, res: Response): Promise<void> => {
   const cat = await db.queryRows<{ name: string }>('SELECT name FROM categories WHERE id=?', [req.params.id])
-  if (!cat.length) { res.status(404).json({ error: 'Категория не найдена' }); return }
+  if (!cat.length) { res.status(404).json({ error: 'Категория не найдена', code: 'not_found' }); return }
 
   const [used] = await db.queryRows<{ c: number }>(
     'SELECT COUNT(*) c FROM products WHERE category_id=?', [req.params.id]
   )
-  if (Number(used.c) > 0) {
-    res.status(409).json({ error: `В категории есть товары (${used.c}). Сначала перенесите или удалите их.` })
-    return
-  }
+ if (Number(used.c) > 0) {
+  res.status(409).json({
+    error: `В категории есть товары (${used.c}). Сначала перенесите или удалите их.`,
+    code: 'category_has_products',
+  })
+  return
+}
 
-  const [kids] = await db.queryRows<{ c: number }>(
-    'SELECT COUNT(*) c FROM categories WHERE parent_id=?', [req.params.id]
-  )
-  if (Number(kids.c) > 0) {
-    res.status(409).json({ error: `Есть дочерние категории (${kids.c}). Сначала удалите или перенесите их.` })
-    return
-  }
+const [kids] = await db.queryRows<{ c: number }>(
+  'SELECT COUNT(*) c FROM categories WHERE parent_id=?', [req.params.id]
+)
+if (Number(kids.c) > 0) {
+  res.status(409).json({
+    error: `Есть дочерние категории (${kids.c}). Сначала удалите или перенесите их.`,
+    code: 'category_has_children',
+  })
+  return
+}
 
   await db.queryExec('DELETE FROM categories WHERE id=?', [req.params.id])
   await logAction(req.user, 'Удаление категории', cat[0].name, req.ip)
