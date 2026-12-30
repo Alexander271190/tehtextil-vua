@@ -19,16 +19,18 @@ if (process.env.NODE_ENV === 'production') {
   }
 }
 
-export function signToken(u: User): string {
+export function signToken(u: User, extra?: Partial<JwtPayload>): string {
   const payload: JwtPayload = {
     id: u.id,
     login: u.login,
     role: u.role,
     name: u.name,
     tv: u.token_version || 0,
+    ...extra,
   }
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_TTL as any })
 }
+
 
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -54,6 +56,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     
     req.user = rows[0]
     req.permissions = await getPermissionsForUser(rows[0])
+    req.impersonatedBy = p.impersonatedBy
     next()
   } catch {
     res.status(401).json({ error: 'Неверный или просроченный токен' })
