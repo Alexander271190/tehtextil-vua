@@ -2,7 +2,7 @@
 // HTTP-клиент для работы с /api/*
 // Перенос из frontend/js/03-api.js + типизация
 // ============================================
-
+import { buildErrorMessage } from '@/utils/errorHints'
 const BASE = '/api'
 const TOKEN_KEY = 'tt_token'
 
@@ -111,12 +111,12 @@ export async function request<T = any>(
       throw e
     }
 
+    const built = buildErrorMessage(data, res.status)
     const err = new Error(
-      (data && typeof data === 'object' && data.error) ||
-      (typeof data === 'string' && data) ||
-      `HTTP ${res.status}`
+      built.hint ? `${built.message} — ${built.hint}` : built.message
     ) as ApiError
     err.status = res.status
+    err.code = (data && typeof data === 'object' && data.code) || undefined
     if (data && typeof data === 'object' && Array.isArray(data.errors)) {
       err.errors = data.errors
     }
