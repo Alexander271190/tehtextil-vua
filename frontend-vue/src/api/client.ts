@@ -16,6 +16,13 @@ export function setOnUnauthorized(cb: () => void): void {
   onUnauthorized = cb
 }
 
+// onPasswordChangeRequired — вызывается при 403 password_change_required
+let onPasswordChangeRequired: (() => void) | null = null
+
+export function setOnPasswordChangeRequired(cb: () => void): void {
+  onPasswordChangeRequired = cb
+}
+
 export function getToken(): string {
   return token
 }
@@ -77,6 +84,17 @@ export async function request<T = any>(
   }
 
   if (!res.ok) {
+     // 403 password_change_required → уведомить стор (поднять флаг) и отдать понятную ошибку
+    if (
+      res.status === 403 &&
+      data && typeof data === 'object' && data.code === 'password_change_required'
+    ) {
+      if (onPasswordChangeRequired) onPasswordChangeRequired()
+      const e = new Error('Сначала смените пароль') as ApiError
+      e.status = 403
+      e.code = 'password_change_required'
+      throw e
+    }
     // 401 на защищённом эндпоинте → сбросить токен и уведомить
     if (res.status === 401 && !path.startsWith('/auth/login')) {
       setToken('')
