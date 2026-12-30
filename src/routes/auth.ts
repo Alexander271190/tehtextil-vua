@@ -12,10 +12,19 @@ const r = Router()
 
 // Режим имперсонации из tech-настроек
 async function getImpersonationMode(): Promise<string> {
-  const rows = await db.queryRows<{ value: string }>('SELECT value FROM settings WHERE `key`=?', ['tech'])
-  if (!rows.length) return 'admin'
-  const tech = typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value
-  return String(tech?.impersonationMode || 'admin')
+  try {
+    const rows = await db.queryRows<{ setting_value: string }>(
+      'SELECT setting_value FROM settings WHERE setting_key=?',
+      ['tech']
+    )
+    if (!rows.length) return 'admin'
+    const tech = typeof rows[0].setting_value === 'string'
+      ? JSON.parse(rows[0].setting_value)
+      : rows[0].setting_value
+    return String(tech?.impersonationMode || 'admin')
+  } catch {
+    return 'admin' // безопасный дефолт при сбое чтения настроек
+  }
 }
 
 r.post('/login', loginRateLimit, async (req: Request, res: Response): Promise<void> => {
