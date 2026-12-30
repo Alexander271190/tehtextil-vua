@@ -13,6 +13,9 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const permissions = ref<Set<string>>(new Set())
   const isSuperadmin = computed(() => user.value?.role === 'superadmin')
+  const originalToken = ref<string | null>(null)
+  const originalUser = ref<User | null>(null)
+  const isImpersonating = computed(() => !!originalToken.value)
 
   // --- Getters ---
   const isAuthenticated = computed(() => !!user.value)
@@ -35,7 +38,13 @@ export const useAuthStore = defineStore('auth', () => {
    * здесь проверяем его через /auth/verify.
    */
   async function init(): Promise<void> {
+    const savedOrig = localStorage.getItem('admin_original_token')
+    if (savedOrig) {
+      originalToken.value = savedOrig
+      originalUser.value = JSON.parse(localStorage.getItem('admin_original_user') || 'null')
+    }
     if (!getToken()) return
+
     try {
       const r = await http.get<{ user: User; permissions: string[] | null }>('/auth/verify')
       user.value = r.user
@@ -73,8 +82,11 @@ export const useAuthStore = defineStore('auth', () => {
     setToken('')
     user.value = null
     permissions.value = new Set()
+    originalToken.value = null
+    originalUser.value = null
+    localStorage.removeItem('admin_original_token')
+    localStorage.removeItem('admin_original_user')
   }
-
   /**
    * Смена пароля.
    */
@@ -82,6 +94,40 @@ export const useAuthStore = defineStore('auth', () => {
     await http.post('/auth/change-password', { oldPassword, newPassword })
     if (user.value) user.value.must_change_password = 0
   }
+
+    /**
+   * Вход от имени другого пользователя (имперсонация).
+   */
+  async function impersonate(userId: number): Promise<void> {
+    if (isImpersonating.value) return
+    const r = await http.post<{ token: string; user: User }>(`/auth/impersonate/${userId}`, {})
+    originalToken.value = getToken()
+    originalUser.value = user.value
+    localStorage.setItem('admin_original_token', originalToken.value || '')
+    localStorage.setItem('admin_original_user', JSON.stringify(originalUser.value))
+    setToken(r.token)
+    user.value = r.user
+    permissions.value = new Set() // permissions целевого юзера подтянутся на первом запросе
+  }
+
+  /**
+   * Возврат к своему аккаунту.
+   */
+  async function stopImpersonate(): Promise<void> {
+    if (!originalToken.value) return
+    try {
+      const r = await http.post<{ token: string; user: User }>('/auth/stop-impersonate', {})
+      setToken(r.token)
+      user.value = r.user
+      localStorage.setItem('admin_original_token', '')
+      localStorage.removeItem('admin_original_token')
+      localStorage.removeItem('admin_original_user')
+    } finally {
+      originalToken.value = null
+      originalUser.value = null
+    }
+  }
+
 
   return {
     // state
@@ -97,5 +143,11 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     changePassword,
+    // impersonation
+    originalToken,
+    originalUser,
+    isImpersonating,
+    impersonate,
+    stopImpersonate,
   }
 })
