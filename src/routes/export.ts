@@ -184,14 +184,14 @@ r.post('/xlsx', async (req: Request, res: Response, next: NextFunction): Promise
 
       // Разрыв страницы для больших таблиц
       if (lastDataRow && rows.length > 40) {
-        lastDataRow.addPageBreak()
+        (lastDataRow as ExcelJS.Row).addPageBreak()
       }
     }
 
     // 6. Автоширина колонок (max 20 символов)
     sheet.columns.forEach((col, i) => {
       let max = String(headers[i] || '').length
-      col.eachCell({ includeEmpty: false }, (cell) => {
+      col.eachCell?.({ includeEmpty: false }, (cell) => {
         const len = String(cell.value || '').length
         if (len > max) max = len
       })
