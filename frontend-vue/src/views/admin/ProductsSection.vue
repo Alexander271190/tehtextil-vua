@@ -9,6 +9,7 @@ import { formatPrice, hasPrice } from '@/utils/format'
 import type { Product } from '@/types/models'
 import QuillEditor from '@/components/QuillEditor.vue'
 import { useSettingsStore } from '@/stores/settings'
+import { showConfirm } from '@/composables/useConfirm'  
 
 const catalog = useCatalogStore()
 const settings = useSettingsStore()
@@ -184,7 +185,10 @@ async function save(): Promise<void> {
 }
 
 async function remove(p: Product): Promise<void> {
-  if (!confirm(`Удалить «${p.title}»?`)) return
+  const ok = await showConfirm(`Удалить «${p.title}»?`, {
+  icon: '🗑️', title: 'Удаление товара', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await productsApi.delete(p.id)
     toast.success('Удалён')
