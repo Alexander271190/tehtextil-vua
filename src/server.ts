@@ -68,6 +68,7 @@ import pagesRoutes from './routes/pages'
 import backupRoutes from './routes/backup'
 import noticesRoutes from './routes/notices'
 import seoRoutes from './routes/seo'
+import exportRoutes from './routes/export'
 
 app.use('/api', (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private')
@@ -91,6 +92,7 @@ app.use('/api/media', mediaRoutes)
 app.use('/api/pages', pagesRoutes)
 app.use('/api/backup', backupRoutes)
 app.use('/api/notices', noticesRoutes)
+app.use('/api/export', exportRoutes)
 app.use(seoRoutes) // /robots.txt, /sitemap.xml — на корень
 
 app.get('/api/health', async (_req: Request, res: Response): Promise<void> => {
