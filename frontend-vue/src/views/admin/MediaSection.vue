@@ -4,7 +4,8 @@ import { mediaApi } from '@/api/media'
 import { uploadApi } from '@/api/upload'
 import { toast } from '@/composables/useToast'
 import type { MediaItem } from '@/types/models'
-
+import { showConfirm } from '@/composables/useConfirm'
+  
 const items = ref<MediaItem[]>([])
 const query = ref('')
 
@@ -33,7 +34,10 @@ async function saveAlt(m: MediaItem, alt: string): Promise<void> {
 }
 
 async function remove(m: MediaItem): Promise<void> {
-  if (!confirm('Удалить файл?')) return
+  const ok = await showConfirm('Удалить файл?', {
+  icon: '🗑️', title: 'Удаление файла', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await mediaApi.delete(m.id)
     await refresh()
