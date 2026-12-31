@@ -4,6 +4,7 @@ import { pagesApi } from '@/api/pages'
 import { toast } from '@/composables/useToast'
 import type { Page } from '@/types/models'
 import QuillEditor from '@/components/QuillEditor.vue'
+import { showConfirm } from '@/composables/useConfirm'  
   
 const items = ref<Page[]>([])
 const modalOpen = ref(false)
@@ -69,7 +70,10 @@ async function save(): Promise<void> {
 }
 
 async function remove(p: Page): Promise<void> {
-  if (!confirm(`Удалить «${p.title}»?`)) return
+  const ok = await showConfirm(`Удалить «${p.title}»?`, {
+  icon: '🗑️', title: 'Удаление страницы', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await pagesApi.delete(p.id)
     await refresh()
