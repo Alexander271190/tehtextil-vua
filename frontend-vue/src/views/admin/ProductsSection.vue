@@ -9,10 +9,14 @@ import { formatPrice, hasPrice } from '@/utils/format'
 import type { Product } from '@/types/models'
 import QuillEditor from '@/components/QuillEditor.vue'
 import { useSettingsStore } from '@/stores/settings'
-import { showConfirm } from '@/composables/useConfirm'  
+import { useAuthStore } from '@/stores/auth'  
+import { showConfirm } from '@/composables/useConfirm'
+import { exportProductsXlsx, exportProductsPdf } from '@/api/export'
+import { downloadFile } from '@/utils/download'  
 
 const catalog = useCatalogStore()
 const settings = useSettingsStore()
+const auth = useAuthStore()  
 const currency = computed(() => settings.tech.currency || '₽')
 const products = ref<Product[]>([])
 const loading = ref(false)
@@ -263,20 +267,27 @@ async function duplicate(p: Product): Promise<void> {
 async function exportCsv(): Promise<void> {
   exporting.value = true
   try {
-    const r = await productsApi.exportCsv()
-    if (!r.ok) throw new Error('HTTP ' + r.status)
-    const blob = await r.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'products-export.csv'
-    a.click()
-    URL.revokeObjectURL(a.href)
-    toast.success('CSV выгружен')
+    await downloadFile('/api/products/export', {}, 'products-' + new Date().toISOString().slice(0, 10) + '.csv')
+    toast.success('CSV скачан')
   } catch (e: any) {
     toast.error(e?.message || 'Ошибка экспорта')
   } finally {
     exporting.value = false
   }
+}
+
+async function exportXlsx(): Promise<void> {
+  try {
+    await exportProductsXlsx(products.value, catalog.categories, auth.user)
+    toast.success('Excel скачан')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+
+async function exportPdf(): Promise<void> {
+  try {
+    await exportProductsPdf(products.value, catalog.categories, auth.user, settings.tech)
+    toast.success('PDF готов — сохраните через окно печати')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
 }
 
 // === IMPORT ===
@@ -424,25 +435,26 @@ function productArt(p: Product): string {
         <h2>Товары</h2>
         <div class="sec-desc">Всего: {{ products.length }}. Порядок карточек — как в списке.</div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input class="admin-search" v-model="query" placeholder="Поиск..." />
-        <button class="btn-admin-outline" :disabled="exporting" @click="exportCsv">
-          {{ exporting ? '...' : '⬇ Экспорт CSV' }}
-        </button>
-        <button class="btn-admin-outline" :disabled="importing" @click="pickImportFile">
-          {{ importing ? '...' : '⬆ Импорт' }}
-        </button>
-        <input
-          ref="importFileInput"
-          type="file"
-          accept=".csv,.json,text/csv,application/json"
-          style="display:none;"
-          @change="handleImportFile"
-        />
-        <button class="btn-admin-primary" @click="openCreate">+ Добавить товар</button>
-      </div>
-    </div>
-
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+  <input class="admin-search" v-model="query" placeholder="Поиск..." />
+  <button class="btn-admin-outline" :disabled="exporting" @click="exportCsv">
+    {{ exporting ? '...' : '⬇ CSV' }}
+  </button>
+  <button class="btn-admin-outline" @click="exportXlsx">⬇ Excel</button>
+  <button class="btn-admin-primary" @click="exportPdf">🖨 PDF</button>
+  <button class="btn-admin-outline" :disabled="importing" @click="pickImportFile">
+    {{ importing ? '...' : '⬆ Импорт' }}
+  </button>
+  <input
+    ref="importFileInput"
+    type="file"
+    accept=".csv,.json,text/csv,application/json"
+    style="display:none;"
+    @change="handleImportFile"
+  />
+  <button class="btn-admin-primary" @click="openCreate">+ Добавить товар</button>
+ </div>
+</div>
         <!-- Bulk-панель (видна при выборе) -->
     <div
       v-if="selectedIds.length"
