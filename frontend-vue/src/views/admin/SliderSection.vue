@@ -9,7 +9,8 @@ import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
 import { SLIDE_ART_LABELS, SLIDE_ARTS } from '@/utils/constants'
 import type { Slide, SliderSettings } from '@/types/models'
-
+import { showConfirm } from '@/composables/useConfirm'
+  
 const settings = useSettingsStore()
 const slidesStore = useSlidesStore()
 const auth = useAuthStore()
@@ -112,7 +113,10 @@ async function save(): Promise<void> {
 }
 
 async function remove(s: Slide): Promise<void> {
-  if (!confirm('Удалить слайд?')) return
+  const ok = await showConfirm('Удалить слайд?', {
+  icon: '🗑️', title: 'Удаление слайда', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await slidesApi.delete(s.id)
     await refresh()
