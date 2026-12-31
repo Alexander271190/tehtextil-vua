@@ -307,6 +307,10 @@ export interface TechSettings {
   impersonationMode?: 'off' | 'admin' | 'all_admins'
   idleTimeoutMinutes?: number
   seo?: SeoSettings
+  // Шапка отчётов Excel / PDF
+  exportHeaderEnabled?: boolean
+  exportHeaderText?: string
+  exportHeaderAlign?: 'left' | 'center' | 'right'
 }
 
 export interface PasswordPolicy {
