@@ -41,6 +41,9 @@ const form = ref({
     token: t.value.telegram?.token || '',
     chatId: t.value.telegram?.chatId || '',
   },
+  exportHeaderEnabled: t.value.exportHeaderEnabled || false,
+  exportHeaderText: t.value.exportHeaderText || '',
+  exportHeaderAlign: t.value.exportHeaderAlign || 'left',
 })
 
 const saving = ref(false)
@@ -90,6 +93,10 @@ async function save(): Promise<void> {
         token: form.value.telegram.token.trim(),
         chatId: form.value.telegram.chatId.trim(),
       },
+      exportHeaderEnabled: form.value.exportHeaderEnabled,
+      exportHeaderText: form.value.exportHeaderText.trim(),
+      exportHeaderAlign: ['left', 'center', 'right'].includes(form.value.exportHeaderAlign)
+        ? form.value.exportHeaderAlign : 'left',
      }
     await settingsApi.update({ tech })
     settings.tech = tech as any
@@ -247,6 +254,35 @@ async function save(): Promise<void> {
           </label>
           <label class="form-field">Chat ID
             <input v-model="form.telegram.chatId" type="text" placeholder="-1001234567890" />
+          </label>
+        </div>
+      </div>
+
+      
+      <div class="admin-card">
+        <h3>Шапка отчётов (Excel / PDF)</h3>
+        <div class="sec-desc">
+          Многострочный текст вверху каждого отчёта: реквизиты, адрес, слоган.
+          Первая строка — жирная, выравнивание применяется ко всем строкам.
+        </div>
+        <div class="form-grid">
+          <label class="form-field full" style="flex-direction:row;align-items:center;gap:8px;color:var(--text-main);">
+            <input type="checkbox" v-model="form.exportHeaderEnabled" style="accent-color:var(--green-700);width:16px;height:16px;" />
+            Показывать шапку в отчётах
+          </label>
+          <label class="form-field">Выравнивание
+            <select v-model="form.exportHeaderAlign">
+              <option value="left">По левому краю</option>
+              <option value="center">По центру</option>
+              <option value="right">По правому краю</option>
+            </select>
+          </label>
+          <label class="form-field full">Текст шапки
+            <textarea
+              v-model="form.exportHeaderText"
+              style="min-height:90px;"
+              placeholder="ООО «ТехТекстиль»&#10;660010, г. Красноярск, ул. Затонская 18&#10;+7 (391) 213-18-26"
+            ></textarea>
           </label>
         </div>
       </div>
