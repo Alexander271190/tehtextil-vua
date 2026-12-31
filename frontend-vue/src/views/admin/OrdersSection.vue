@@ -8,6 +8,8 @@ import { formatDate, formatPrice } from '@/utils/format'
 import type { Order } from '@/types/models'
 import { useSettingsStore } from '@/stores/settings'
 import { showConfirm } from '@/composables/useConfirm'
+import { exportOrdersXlsx, exportOrdersPdf } from '@/api/export'
+import { downloadFile } from '@/utils/download'  
   
 const auth = useAuthStore()
 const settings = useSettingsStore()
@@ -63,20 +65,25 @@ if (!ok) return
 
 async function exportCsv(): Promise<void> {
   try {
-    const token = localStorage.getItem('tt_token') || ''
-    const r = await fetch('/api/orders/export.csv', {
-      headers: token ? { Authorization: 'Bearer ' + token } : {},
-    })
-    if (!r.ok) throw new Error('HTTP ' + r.status)
-    const blob = await r.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'orders-' + new Date().toISOString().slice(0, 10) + '.csv'
-    a.click()
-    toast.success('Скачано')
+    await downloadFile('/api/orders/export.csv', {}, 'orders-' + new Date().toISOString().slice(0, 10) + '.csv')
+    toast.success('CSV скачан')
   } catch (e: any) { toast.error(e?.message || 'Ошибка') }
 }
 
+async function exportXlsx(): Promise<void> {
+  try {
+    await exportOrdersXlsx(items.value, auth.user)
+    toast.success('Excel скачан')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+
+async function exportPdf(): Promise<void> {
+  try {
+    await exportOrdersPdf(items.value, auth.user, settings.tech)
+    toast.success('PDF готов — сохраните через окно печати')
+  } catch (e: any) { toast.error(e?.message || 'Ошибка') }
+}
+  
 function statusClass(s: string): string {
   return 'order-status os-' + s
 }
@@ -88,12 +95,16 @@ function printPage(): void {
 <template>
   <div>
     <div class="admin-toolbar">
-      <div>
-        <h2>Заявки</h2>
-        <div class="sec-desc">Всего: {{ items.length }}</div>
-      </div>
-      <button class="btn-admin-primary" @click="exportCsv">Экспорт CSV</button>
-    </div>
+     <div>
+       <h2>Заявки</h2>
+       <div class="sec-desc">Всего: {{ items.length }}</div>
+     </div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+     <button class="btn-admin-outline" @click="exportCsv">⬇ CSV</button>
+     <button class="btn-admin-outline" @click="exportXlsx">⬇ Excel</button>
+     <button class="btn-admin-primary" @click="exportPdf">🖨 PDF</button>
+   </div>
+ </div>
 
     <div class="admin-card" style="padding:0;overflow-x:auto;">
       <table class="admin-table">
