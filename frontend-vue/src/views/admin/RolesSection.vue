@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { rolesApi } from '@/api/roles'
 import { toast } from '@/composables/useToast'
 import type { Permission, Role } from '@/types/models'
+import { showConfirm } from '@/composables/useConfirm'  
 
 const roles = ref<Role[]>([])
 const perms = ref<Permission[]>([])
@@ -73,7 +74,10 @@ async function save(): Promise<void> {
 }
 
 async function remove(r: Role): Promise<void> {
-  if (!confirm(`Удалить роль «${r.name}»?`)) return
+  const ok = await showConfirm(`Удалить роль «${r.name}»?`, {
+  icon: '🗑️', title: 'Удаление роли', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await rolesApi.delete(r.id)
     await refresh()
