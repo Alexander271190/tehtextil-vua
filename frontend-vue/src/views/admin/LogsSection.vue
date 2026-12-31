@@ -4,7 +4,8 @@ import { logApi } from '@/api/log'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/composables/useToast'
 import ErrorsSection from '@/components/ErrorsSection.vue'
-
+import { showConfirm } from '@/composables/useConfirm'
+  
 const auth = useAuthStore()
 const tab = ref<'audit' | 'errors'>('audit')
 const items = ref<any[]>([])
@@ -19,7 +20,10 @@ async function refresh(): Promise<void> {
 onMounted(refresh)
 
 async function clearAll(): Promise<void> {
-  if (!confirm('Очистить журнал полностью?')) return
+  const ok = await showConfirm('Очистить журнал полностью? Это действие нельзя отменить.', {
+  icon: '🗑️', title: 'Очистка журнала', okClass: 'btn-admin-danger', okText: 'Очистить',
+})
+if (!ok) return
   try {
     await logApi.clear()
     await refresh()
