@@ -5,7 +5,8 @@ import { useNoticesStore } from '@/stores/content'
 import { toast } from '@/composables/useToast'
 import { NOTICE_PAGE_LABELS, NOTICE_PRESETS, NOTICE_SLOT_LABELS } from '@/utils/constants'
 import type { Notice } from '@/types/models'
-
+import { showConfirm } from '@/composables/useConfirm'
+  
 const noticesStore = useNoticesStore()
 
 const items = ref<Notice[]>([])
@@ -110,7 +111,10 @@ async function save(): Promise<void> {
 }
 
 async function remove(n: Notice): Promise<void> {
-  if (!confirm(`Удалить «${n.title || n.text.slice(0, 40)}»?`)) return
+  const ok = await showConfirm(`Удалить «${n.title || n.text.slice(0, 40)}»?`, {
+  icon: '🗑️', title: 'Удаление плашки', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await noticesApi.delete(n.id)
     await refresh()
