@@ -4,6 +4,7 @@ import { categoriesApi } from '@/api/categories'
 import { useCatalogStore } from '@/stores/catalog'
 import { toast } from '@/composables/useToast'
 import type { Category } from '@/types/models'
+import { showConfirm } from '@/composables/useConfirm'  
 
 const catalog = useCatalogStore()
 const items = ref<Category[]>([])
@@ -40,7 +41,10 @@ async function add(): Promise<void> {
 }
 
 async function remove(c: Category): Promise<void> {
-  if (!confirm(`Удалить «${c.name}»?`)) return
+  const ok = await showConfirm(`Удалить «${c.name}»?`, {
+  icon: '🗑️', title: 'Удаление категории', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await categoriesApi.delete(c.id)
     await refresh()
