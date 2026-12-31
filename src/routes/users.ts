@@ -41,7 +41,7 @@ r.get('/', async (_req: Request, res: Response): Promise<void> => {
 r.post('/', async (req: Request, res: Response): Promise<void> => {
   const { login, name, password, role, role_id, email, active } = req.body || {}
   if (!login || !String(login).trim() || !name || !String(name).trim()) {
-    res.status(400).json({ error: 'Логин и имя обязательны' }); return
+     res.status(400).json({ error: 'Логин и имя обязательны', code: 'login_name_required' }); return
   }
 
   // Пароль задан — обычная валидация. Пустой — генерируем временный и требуем смены.
@@ -62,15 +62,15 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
   let roleRow: Role | null = null
   if (role_id) {
     const rr = await db.queryRows<Role>('SELECT * FROM roles WHERE id=?', [role_id])
-    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена' }); return }
+    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена', code: 'role_not_found' }); return }
     roleRow = rr[0]
   } else if (role) {
     const rr = await db.queryRows<Role>('SELECT * FROM roles WHERE slug=?', [role])
-    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена' }); return }
+    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена', code: 'role_not_found' }); return }
     roleRow = rr[0]
   } else {
     const rr = await db.queryRows<Role>("SELECT * FROM roles WHERE slug='admin'")
-    if (!rr.length) { res.status(400).json({ error: 'Роль admin не найдена — сначала запустите seed' }); return }
+    if (!rr.length) { res.status(400).json({ error: 'Роль admin не найдена — сначала запустите seed', code: 'role_not_found' }); return }
     roleRow = rr[0]
   }
 
@@ -93,7 +93,7 @@ r.post('/', async (req: Request, res: Response): Promise<void> => {
 r.put('/:id', async (req: Request, res: Response): Promise<void> => {
   const { name, password, role, role_id, email, active } = req.body || {}
   const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найден', code: 'not_found' }); return }
   const u = rows[0]
 
   if (u.id === req.user!.id && active === false) {
@@ -103,11 +103,11 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
   let newRoleRow: Role | null = null
   if (role_id !== undefined && role_id !== null) {
     const rr = await db.queryRows<Role>('SELECT * FROM roles WHERE id=?', [role_id])
-    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена' }); return }
+    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена', code: 'role_not_found' }); return }
     newRoleRow = rr[0]
   } else if (role) {
     const rr = await db.queryRows<Role>('SELECT * FROM roles WHERE slug=?', [role])
-    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена' }); return }
+    if (!rr.length) { res.status(400).json({ error: 'Роль не найдена', code: 'role_not_found' }); return }
     newRoleRow = rr[0]
   }
 
@@ -151,7 +151,7 @@ r.put('/:id', async (req: Request, res: Response): Promise<void> => {
 
 r.delete('/:id', async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найден', code: 'not_found' }); return }
   const u = rows[0]
   if (u.id === req.user!.id) { res.status(400).json({ error: 'Нельзя удалить себя', code: 'cannot_delete_self' }); return }
   if (u.role === 'superadmin') {
@@ -165,7 +165,7 @@ r.delete('/:id', async (req: Request, res: Response): Promise<void> => {
 
 r.post('/:id/force-logout', async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найден', code: 'not_found' }); return }
   await db.queryExec('UPDATE users SET token_version = token_version + 1 WHERE id=?', [req.params.id])
   await logAction(req.user, 'Принудительный выход', rows[0].login, req.ip)
   res.json({ ok: true })
@@ -173,11 +173,11 @@ r.post('/:id/force-logout', async (req: Request, res: Response): Promise<void> =
 
 r.post('/:id/reset-password', async (req: Request, res: Response): Promise<void> => {
   const rows = await db.queryRows<User>('SELECT * FROM users WHERE id=?', [req.params.id])
-  if (!rows.length) { res.status(404).json({ error: 'Не найден' }); return }
+  if (!rows.length) { res.status(404).json({ error: 'Не найден', code: 'not_found' }); return }
   const u = rows[0]
 
   if (u.id === req.user!.id) {
-    res.status(400).json({ error: 'Свой пароль меняйте через «Сменить пароль»' }); return
+   res.status(400).json({ error: 'Свой пароль меняйте через «Сменить пароль»', code: 'cannot_reset_self' }); return
   }
 
   const policy = await getPasswordPolicy()
