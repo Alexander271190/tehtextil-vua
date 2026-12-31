@@ -25,7 +25,10 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   'cannot_disable_self':         { title: 'Нельзя отключить себя',       hint: 'Отключение своего аккаунта запрещено.' },
   'last_superadmin':             { title: 'Последний суперадмин',        hint: 'Нельзя удалить/отключить последнего суперадмина.' },
   'password_policy':             { title: 'Пароль не подходит',          hint: 'Исправьте пароль по требованиям.' },
-
+  'login_name_required':         { title: 'Логин и имя обязательны',     hint: 'Оба поля обязательны для создания пользователя.' },
+  'role_not_found':              { title: 'Роль не найдена',             hint: 'Возможно, роль была удалена. Обновите страницу.' },
+  'cannot_reset_self':           { title: 'Нельзя сбросить свой пароль', hint: 'Свой пароль меняйте через «Сменить пароль».' },
+  
   // Products / categories
   'slug_conflict':               { title: 'URL уже занят',               hint: 'Такой slug уже используется — выберите другой.' },
   'title_required':              { title: 'Название обязательно',       hint: 'Заполните поле «Наименование».' },
