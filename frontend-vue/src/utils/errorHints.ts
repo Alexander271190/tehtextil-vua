@@ -76,6 +76,11 @@ export const ERROR_HINTS: Record<string, ErrorHint> = {
   'http_429': { title: 'Слишком много запросов', hint: 'Подождите и повторите.' },
   'http_500': { title: 'Ошибка сервера',         hint: 'Мы уже получили уведомление.' },
   'http_503': { title: 'Сервис недоступен',      hint: 'Попробуйте чуть позже.' },
+
+    // Export (Excel / PDF)
+  'invalid_export_mode':  { title: 'Неверный тип отчёта',       hint: 'Допустимо: заявки или товары.' },
+  'invalid_headers':      { title: 'Неверные заголовки таблицы', hint: 'Проверьте состав колонок.' },
+  'invalid_rows':         { title: 'Некорректные строки',        hint: 'Максимум 10 000 строк.' },
 }
 
 const TECHNICAL_RE = /^(ER_|SQL|TypeError|Cannot |Undefined |ReferenceError|Fatal |Uncaught)/
