@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import { backupApi } from '@/api/backup'
 import { toast } from '@/composables/useToast'
-
+import { showConfirm } from '@/composables/useConfirm'
+  
 const importing = ref(false)
 
 async function downloadJson(): Promise<void> {
@@ -38,7 +39,10 @@ async function importFile(e: Event): Promise<void> {
   const text = await f.text()
   let data: any
   try { data = JSON.parse(text) } catch { toast.error('Ошибка JSON'); return }
-  if (!confirm('Импортировать настройки из файла?')) return
+  const ok = await showConfirm('Импортировать настройки из файла? Текущие данные будут перезаписаны.', {
+  icon: '⚠️', title: 'Импорт бэкапа', okClass: 'btn-admin-danger', okText: 'Импортировать',
+})
+if (!ok) return
   importing.value = true
   try {
     await backupApi.import(data)
