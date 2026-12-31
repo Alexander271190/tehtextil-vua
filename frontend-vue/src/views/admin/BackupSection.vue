@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { backupApi } from '@/api/backup'
 import { toast } from '@/composables/useToast'
 import { showConfirm } from '@/composables/useConfirm'
+import { downloadFile } from '@/utils/download'  
   
 const importing = ref(false)
 
@@ -19,16 +20,11 @@ async function downloadJson(): Promise<void> {
 
 async function downloadOrdersCsv(): Promise<void> {
   try {
-    const token = localStorage.getItem('tt_token') || ''
-    const r = await fetch('/api/orders/export.csv', {
-      headers: token ? { Authorization: 'Bearer ' + token } : {},
-    })
-    if (!r.ok) throw new Error('HTTP ' + r.status)
-    const blob = await r.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'orders-' + new Date().toISOString().slice(0, 10) + '.csv'
-    a.click()
+    await downloadFile(
+      '/api/orders/export.csv',
+      {},
+      'orders-' + new Date().toISOString().slice(0, 10) + '.csv'
+    )
     toast.success('Скачано')
   } catch (e: any) { toast.error(e?.message || 'Ошибка') }
 }
