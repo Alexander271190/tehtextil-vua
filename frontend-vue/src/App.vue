@@ -15,6 +15,8 @@ import NoticeBar from '@/components/NoticeBar.vue'
 import ProductModal from '@/components/product/ProductModal.vue'
 import CartDrawer from '@/components/cart/CartDrawer.vue' 
 import ToastHost from '@/components/ToastHost.vue'
+import ConfirmHost from '@/components/ConfirmHost.vue'
+import PromptHost from '@/components/PromptHost.vue'  
 import MaintenanceOverlay from '@/components/MaintenanceOverlay.vue'
 import { useIdleLock } from '@/composables/useIdleLock'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -118,6 +120,8 @@ function reloadPage(): void {
     <CartDrawer />
     <ProductModal />
     <ToastHost />
+    <ConfirmHost />
+    <PromptHost />
     <MaintenanceOverlay v-if="settings.isMaintenance && !auth.isAuthenticated" />
   </template>
 </template>
