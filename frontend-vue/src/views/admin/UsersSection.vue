@@ -8,6 +8,7 @@ import { formatDate } from '@/utils/format'
 import { authApi } from '@/api/auth'
 import type { PasswordPolicy } from '@/types/models'
 import { useAuthStore } from '@/stores/auth'
+import { showConfirm } from '@/composables/useConfirm'  
   
 const items = ref<User[]>([])
 const roles = ref<Role[]>([])
@@ -107,7 +108,10 @@ async function save(): Promise<void> {
 }
 
 async function remove(u: User): Promise<void> {
-  if (!confirm(`Удалить пользователя «${u.login}»?`)) return
+  const ok = await showConfirm(`Удалить пользователя «${u.login}»?`, {
+  icon: '🗑️', title: 'Удаление пользователя', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await usersApi.delete(u.id)
     await refresh()
@@ -116,7 +120,10 @@ async function remove(u: User): Promise<void> {
 }
 
 async function forceLogout(u: User): Promise<void> {
-  if (!confirm(`Принудительно разлогинить «${u.login}»?`)) return
+  const ok = await showConfirm(`Принудительно разлогинить «${u.login}»?`, {
+  icon: '🚪', title: 'Принудительный выход', okClass: 'btn-admin-primary', okText: 'Разлогинить',
+})
+if (!ok) return
   try {
     await usersApi.forceLogout(u.id)
     toast.success('Все сессии сброшены')
@@ -124,7 +131,10 @@ async function forceLogout(u: User): Promise<void> {
 }
 
 async function resetPassword(u: User): Promise<void> {
-  if (!confirm(`Сбросить пароль «${u.login}»? Пользователю будет выдан временный пароль.`)) return
+  const ok = await showConfirm(`Сбросить пароль «${u.login}»? Пользователю будет выдан временный пароль.`, {
+  icon: '🔑', title: 'Сброс пароля', okClass: 'btn-admin-primary', okText: 'Сбросить',
+})
+if (!ok) return
   try {
     const r = await usersApi.resetPassword(u.id) as { tempPassword: string }
     tempPassword.value = r.tempPassword
@@ -160,7 +170,10 @@ async function copyTempPassword(): Promise<void> {
   } catch { toast.error('Не удалось скопировать') }
 }
 async function impersonate(u: User): Promise<void> {
-  if (!confirm(`Войти от имени «${u.login}»? Ваши действия запишутся в историю этого пользователя.`)) return
+  const ok = await showConfirm(`Войти от имени «${u.login}»? Ваши действия запишутся в историю этого пользователя.`, {
+  icon: '👁', title: 'Вход от имени пользователя', okClass: 'btn-admin-primary', okText: 'Войти',
+})
+if (!ok) return
   try {
     await auth.impersonate(u.id)
     window.location.href = '/admin'
