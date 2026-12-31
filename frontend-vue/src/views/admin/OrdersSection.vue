@@ -7,6 +7,7 @@ import { ORDER_STATUS_LABELS } from '@/utils/constants'
 import { formatDate, formatPrice } from '@/utils/format'
 import type { Order } from '@/types/models'
 import { useSettingsStore } from '@/stores/settings'
+import { showConfirm } from '@/composables/useConfirm'
   
 const auth = useAuthStore()
 const settings = useSettingsStore()
@@ -48,7 +49,10 @@ async function setComment(id: number, comment: string): Promise<void> {
 }
 
 async function remove(o: Order): Promise<void> {
-  if (!confirm(`Удалить заявку ${o.order_num}?`)) return
+  const ok = await showConfirm(`Удалить заявку ${o.order_num}?`, {
+  icon: '🗑️', title: 'Удаление заявки', okClass: 'btn-admin-danger', okText: 'Удалить',
+})
+if (!ok) return
   try {
     await ordersApi.delete(o.id)
     await refresh()
